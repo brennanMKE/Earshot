@@ -1,0 +1,15 @@
+# Earshot
+
+> Earshot is a local speech-to-text server for Apple Silicon. It runs Whisper large-v3-turbo on MLX and gives other apps on a private network one HTTP API for transcribing audio clips, such as voice messages. Version 0.1 is in development. Source: https://github.com/brennanMKE/Earshot
+
+- POST /v1/transcribe with `Authorization: Bearer <token>` and multipart/form-data: `file` (required; M4A, Opus/WebM, Ogg, MP3 or WAV; default limits 25 MiB and 600 s), `language` (optional ISO 639-1 code; omit for detection), `prompt` (optional, up to 200 code points).
+- Success is 200 JSON: text, language, language_probability (may be null), duration_s, segments [{start, end, text}], model, engine, elapsed_ms.
+- Errors are {"error":{"code","message"}}. The codes are bad_request 400, unauthorized 401, too_large 413, unsupported_media 415, no_speech 422, busy 503 (with Retry-After: 1) and unavailable 503. On a 503, fail over to another instance.
+- GET /healthz needs no auth and returns `ok <version>`. GET /v1/info and GET /stats need a bearer token.
+
+## Docs
+
+- [HTTP contract](https://github.com/brennanMKE/Earshot/blob/main/CONTRACT.md): the full request, response and error reference
+- [README](https://github.com/brennanMKE/Earshot/blob/main/README.md): running locally and testing
+- [macOS deployment guide](https://github.com/brennanMKE/Earshot/blob/main/docs/deploy.md): LaunchAgent, tokens and reverse proxy
+- [Privacy](https://earshot.sstools.co/privacy.html): what happens to audio

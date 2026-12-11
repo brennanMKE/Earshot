@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy: Earshot</title>
+<meta name="description" content="What Earshot does with your audio: it transcribes it on your own Mac and keeps nothing.">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="./"><img src="assets/favicon-32.png" alt="" width="32" height="32">Earshot</a>
+  <nav class="site-nav">
+    <a href="./#api">API</a>
+    <a href="./#run">Run it</a>
+    <a href="https://github.com/brennanMKE/Earshot">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section>
+    <h2>Privacy</h2>
+    <p>Earshot is software you run on your own Mac. It has no accounts, and nobody else operates it for you.</p>
+
+    <h3>Your audio stays on your machine</h3>
+    <p>The server transcribes audio on the Mac it runs on. It does not send audio, transcripts or any usage data to anyone, including the authors of Earshot.</p>
+
+    <h3>It keeps nothing after a request</h3>
+    <p>Earshot holds each upload only while it transcribes it, then returns the result and discards it. It does not save audio or transcripts. To decode audio it uses a temporary file, which it unlinks before writing any data to it, so the file never appears in the file system and is gone when the request ends. Request logs record the status, the error code and the elapsed time. They never record audio or text. The <code>/stats</code> counters are kept in memory and reset when the server restarts.</p>
+
+    <h3>Network access</h3>
+    <p>Earshot connects to the internet for one thing: downloading the pinned Whisper model files from Hugging Face the first time it runs, or when they are missing. It checks them against fixed checksums. By default it listens only on <code>127.0.0.1</code>, and you choose whether to expose it on your private network.</p>
+
+    <h3>Tokens</h3>
+    <p>Each instance stores only the SHA-256 hash of each client's bearer token, never the token itself.</p>
+
+    <h3>This website</h3>
+    <p>This site uses no cookies, analytics or third-party scripts and loads no third-party fonts. The web server keeps standard access logs.</p>
+  </section>
+</main>
+
+<footer>
+  <a href="./">Earshot</a>
+  <a href="https://github.com/brennanMKE/Earshot">GitHub</a>
+  <a href="llms.txt">llms.txt</a>
+</footer>
+</body>
+</html>

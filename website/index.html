@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earshot: local speech-to-text for Apple Silicon</title>
+<meta name="description" content="Earshot is a local Whisper speech-to-text server for Apple Silicon. Other apps on your private network send it audio clips, such as voice messages, and get back a transcript.">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<meta property="og:title" content="Earshot">
+<meta property="og:description" content="A local Whisper speech-to-text server for Apple Silicon.">
+<meta property="og:image" content="https://earshot.sstools.co/assets/earshot-banner.jpg">
+<meta property="og:url" content="https://earshot.sstools.co/">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="./"><img src="assets/favicon-32.png" alt="" width="32" height="32">Earshot</a>
+  <nav class="site-nav">
+    <a href="#api">API</a>
+    <a href="#run">Run it</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="https://github.com/brennanMKE/Earshot">GitHub</a>
+  </nav>
+</header>
+
+<div class="hero">
+  <div class="hero-content">
+    <img class="hero-image" src="assets/earshot-banner.jpg" width="1200" height="800" alt="A green studio microphone between an audio waveform and lines of transcript">
+    <h1>Earshot</h1>
+    <p class="tagline">Local speech-to-text for Apple Silicon. Your apps send it audio clips, such as voice messages, and get a transcript back. Nothing leaves your network.</p>
+    <a class="cta" href="https://github.com/brennanMKE/Earshot">Get the source</a>
+    <a class="cta cta-secondary" href="https://github.com/brennanMKE/Earshot/blob/main/CONTRACT.md">Read the API</a>
+    <p class="subnote"><span class="status">0.1 in development</span> &nbsp;Go and MLX Whisper · macOS on Apple Silicon</p>
+  </div>
+</div>
+
+<main>
+  <section id="features">
+    <h2>A Whisper server for your other apps</h2>
+    <div class="features">
+      <div class="card">
+        <h3>Runs on your Mac</h3>
+        <p>Whisper large-v3-turbo on MLX uses the Apple Silicon GPU through Metal. There is no cloud account and no per-minute bill.</p>
+      </div>
+      <div class="card">
+        <h3>One small HTTP API</h3>
+        <p>POST audio to <code>/v1/transcribe</code> and get JSON with the text, the language and timed segments.</p>
+      </div>
+      <div class="card">
+        <h3>Common audio formats</h3>
+        <p>It reads M4A, Opus/WebM, Ogg, MP3 and WAV, up to 25 MiB and 10 minutes of audio by default.</p>
+      </div>
+      <div class="card">
+        <h3>Many languages</h3>
+        <p>It detects the language automatically, or you can name one. Korean comes back in Hangul.</p>
+      </div>
+      <div class="card">
+        <h3>Built for a shared service</h3>
+        <p>Each client gets its own bearer token, and the server keeps only its hash. A bounded queue answers <code>503 busy</code> so clients can fail over to another instance.</p>
+      </div>
+      <div class="card">
+        <h3>Easy to operate</h3>
+        <p>It runs as a LaunchAgent and offers <code>/healthz</code> and <code>/stats</code> with p50/p95 latency. It writes JSON logs and shuts down gracefully.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="api">
+    <h2>The API</h2>
+    <pre><code>curl --fail-with-body -H "Authorization: Bearer $EARSHOT_TOKEN" \
+  -F 'file=@voice-message.m4a;type=audio/mp4' \
+  -F 'language=ko' \
+  https://earshot.internal/v1/transcribe</code></pre>
+    <pre><code>{
+  "text": "안녕하세요.",
+  "language": "ko",
+  "duration_s": 1.8,
+  "segments": [{"start": 0.0, "end": 1.8, "text": "안녕하세요."}],
+  "model": "large-v3-turbo",
+  "engine": "mlx-whisper 0.4.3",
+  "elapsed_ms": 1542
+}</code></pre>
+    <table>
+      <tr><th>Endpoint</th><th>What it does</th></tr>
+      <tr><td><code>POST /v1/transcribe</code></td><td>Transcribes one audio file. Optional <code>language</code> and <code>prompt</code> fields.</td></tr>
+      <tr><td><code>GET /v1/info</code></td><td>Model, engine, supported languages, limits and queue state.</td></tr>
+      <tr><td><code>GET /stats</code></td><td>Request counts, errors, and p50/p95 latency and real-time factor.</td></tr>
+      <tr><td><code>GET /healthz</code></td><td>Returns <code>ok &lt;version&gt;</code> and needs no token.</td></tr>
+    </table>
+    <p>Errors use stable codes such as <code>bad_request</code>, <code>too_large</code>, <code>no_speech</code> and <code>busy</code>. The <a href="https://github.com/brennanMKE/Earshot/blob/main/CONTRACT.md">HTTP contract</a> has the full details.</p>
+  </section>
+
+  <section id="run">
+    <h2>Run it</h2>
+    <p>On Apple Silicon, install Go, Python 3.12 and FFmpeg, then run:</p>
+    <pre><code>git clone https://github.com/brennanMKE/Earshot.git &amp;&amp; cd Earshot
+python3.12 -m venv .venv
+.venv/bin/python -m pip install mlx-whisper==0.4.3
+export EARSHOT_PYTHON="$PWD/.venv/bin/python"
+go run ./cmd/earshot fetch-model
+go run ./cmd/earshot serve --insecure-no-auth</code></pre>
+    <p>Open <code>http://127.0.0.1:8090/ui/</code>. Choose an audio clip or record from your microphone, then select <strong>Transcribe</strong>. To run it as a service with tokens and a reverse proxy, see the <a href="https://github.com/brennanMKE/Earshot/blob/main/docs/deploy.md">macOS deployment guide</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <span>Earshot is open source.</span>
+  <a href="https://github.com/brennanMKE/Earshot">GitHub</a>
+  <a href="privacy.html">Privacy</a>
+  <a href="llms.txt">llms.txt</a>
+</footer>
+</body>
+</html>
