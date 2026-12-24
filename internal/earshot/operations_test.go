@@ -3,7 +3,6 @@ package earshot
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -23,7 +22,7 @@ func TestQueueAndOperations(t *testing.T) {
 	handler := NewHandler(Config{
 		Info:     EngineInfo{Model: "test-model", Engine: "test-engine", Languages: []string{"en", "ko", "yue"}},
 		MaxBytes: 1024, MaxSeconds: 20, Queue: 2,
-		Tokens: [][sha256.Size]byte{sha256.Sum256([]byte("secret-token"))},
+		Tokens: accept("secret-token"),
 		Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
 	}, engineFunc(func(ctx context.Context, input Input) (Result, error) {
 		started <- string(input.Audio)

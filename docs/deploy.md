@@ -19,27 +19,34 @@ uv venv --python 3.12 "$app/.venv"
 uv pip install --python "$app/.venv/bin/python" mlx-whisper==0.4.3 mlx==0.32.5
 ```
 
-Generate one strong bearer token for each client and store it in the client's secret
-configuration. Put only the SHA-256 hash and label in each instance's token
-file. This example saves the raw token in a local Git-ignored file and writes
-a hash file that can be copied to the instances.
+## Tokens
+
+Each client needs a token. Create one on the server's Mac, after the install below:
 
 ```sh
-umask 077
-token=$(openssl rand -hex 32)
-(set -C; printf 'EARSHOT_TOKEN=%s\n' "$token" > .env.earshot) || exit 1
-printf '%s' "$token" | shasum -a 256 | awk '{print $1, "client"}' > tokens.txt
-unset token
+earshot="$HOME/Library/Application Support/Earshot/bin/earshot"
+"$earshot" token create "Shotcaller on the MacBook"
+"$earshot" token list
+"$earshot" token revoke "Shotcaller on the MacBook"
 ```
+
+The name says what the token is for. The token is shown once; the server keeps
+only its hash. With `--output FILE` it goes to a new file that only you can read,
+and not to the screen. A running server follows a change at once, without a
+restart.
+
+A client that uses several servers needs the same token on each. `token create`
+prints the command that adds it to another server. That command has only the
+hash, which is safe to copy.
 
 ## Install the LaunchAgent
 
-Run from the source tree. For a prebuilt arm64 binary, supply `--binary
-/path/to/earshot` alongside the token file. Subsequent installs can reuse the
-installed token file by omitting `--tokens-file`.
+Run from the source tree, or supply a prebuilt arm64 binary with `--binary
+/path/to/earshot`. The installed tokens are kept. `--tokens-file` replaces them
+with those of another file.
 
 ```sh
-./deploy/install.sh --tokens-file ./tokens.txt
+./deploy/install.sh
 ```
 
 The installer verifies or downloads the pinned model, installs the binary

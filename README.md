@@ -26,7 +26,9 @@ The last command runs the local demo without a token on the
 default loopback address. Add `--fake-engine` to try the UI with a fixed
 transcript.
 For authenticated use, set `EARSHOT_TOKENS_FILE` and omit
-`--insecure-no-auth`. See the [HTTP contract](CONTRACT.md) for token file
+`--insecure-no-auth`. `earshot token create "what it is for"` makes a token, and
+`earshot token list` and `earshot token revoke` manage them; see
+[Tokens](docs/deploy.md#tokens). See the [HTTP contract](CONTRACT.md) for token file
 format and request examples.
 
 The server verifies the pinned model files at startup and downloads missing

@@ -85,9 +85,11 @@ audio duration in seconds. The counts and samples reset when Earshot restarts.
 Start the server with `go run ./cmd/earshot serve`. To exercise the HTTP
 handler with a fixed response, add `--fake-engine`. The server binds to
 `127.0.0.1:8090` by default. Set `EARSHOT_TOKENS_FILE` to a file with
-one `<64-character SHA-256 hex hash> <label>` entry per line. Empty lines and
-lines starting with `#` are allowed. For a local test without a token file,
-add `--insecure-no-auth`.
+one `<64-character SHA-256 hex hash> <name>` entry per line. The name may have
+spaces, and `# created <date>` may follow it. Empty lines and lines starting with
+`#` are allowed. `earshot token` creates, lists and revokes entries, and a running
+server follows the file. With no entries, it refuses every request. For a local
+test without a token file, add `--insecure-no-auth`.
 
 ```sh
 curl --fail-with-body -H "Authorization: Bearer $EARSHOT_TOKEN" \

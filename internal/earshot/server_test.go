@@ -60,7 +60,7 @@ func TestTranscribe(t *testing.T) {
 	const audio = "RIFF\x00\x00\x00\x00WAVEfmt "
 	const prompt = "회의"
 	handler := NewHandler(Config{
-		MaxBytes: 1024, MaxSeconds: 30, Tokens: [][sha256.Size]byte{sha256.Sum256([]byte("test"))},
+		MaxBytes: 1024, MaxSeconds: 30, Tokens: accept("test"),
 	}, engineFunc(func(_ context.Context, in Input) (Result, error) {
 		if string(in.Audio) != audio || in.ContentType != "audio/wave" || in.Language != "ko" ||
 			in.Prompt != prompt || in.MaxSeconds != 30 {
@@ -112,7 +112,7 @@ func TestTranscriptionErrors(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			called := false
 			handler := NewHandler(Config{
-				MaxBytes: 3, MaxSeconds: 30, Tokens: [][sha256.Size]byte{sha256.Sum256([]byte("test"))},
+				MaxBytes: 3, MaxSeconds: 30, Tokens: accept("test"),
 			}, engineFunc(func(_ context.Context, input Input) (Result, error) {
 				called = true
 				if input.ContentType != "audio/wav" {
@@ -146,4 +146,8 @@ func TestHealthWithoutAuth(t *testing.T) {
 		!strings.HasPrefix(response.Header().Get("Content-Type"), "text/plain") {
 		t.Errorf("got %d: %s", response.Code, response.Body)
 	}
+}
+
+func accept(token string) func() [][sha256.Size]byte {
+	return func() [][sha256.Size]byte { return [][sha256.Size]byte{sha256.Sum256([]byte(token))} }
 }

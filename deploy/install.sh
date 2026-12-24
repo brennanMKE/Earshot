@@ -9,7 +9,8 @@ Usage: deploy/install.sh [--binary PATH] [--tokens-file PATH]
                          [--advertise auto|off|URL]
 
 Without --binary, build from the Earshot source tree with Go.
-An existing installed token file is reused when --tokens-file is omitted.
+An existing installed token file is reused when --tokens-file is omitted. A
+first install then starts without tokens: create one with "earshot token create".
 So is the installed --advertise value: what to announce on the local network.
 HELP
 }
@@ -63,13 +64,15 @@ ffmpeg=$(command -v "$ffmpeg") || fail "FFmpeg missing"
 "$python" -c 'import mlx_whisper' >/dev/null || fail "Python cannot load mlx-whisper"
 "$ffmpeg" -hide_banner -protocols | awk '$1 == "fd" { found=1 } END { exit !found }' ||
     fail "FFmpeg does not support the fd input protocol"
-[[ -r "$source_tokens" ]] || fail "provide a bearer hash file via --tokens-file"
+if [[ "$source_tokens" == "$tokens" && ! -e "$tokens" ]]; then
+    source_tokens=/dev/null
+fi
+[[ -r "$source_tokens" ]] || fail "cannot read the token file $source_tokens"
 awk '
     NF == 0 || $1 ~ /^#/ { next }
-    NF != 2 || length($1) != 64 || $1 !~ /^[[:xdigit:]]+$/ { invalid=1 }
-    { count++ }
-    END { exit (invalid || !count) }
-' "$source_tokens" || fail "the bearer hash file has invalid entries or is empty"
+    NF < 2 || $2 ~ /^#/ || length($1) != 64 || $1 !~ /^[[:xdigit:]]+$/ { invalid=1 }
+    END { exit invalid }
+' "$source_tokens" || fail "the token file has invalid entries"
 
 mkdir -p "$app/bin" "$logs" "$agents"
 stage=$(mktemp -d "$app/.install.XXXXXXXX")
@@ -167,6 +170,10 @@ for ((attempt=0; attempt<45; attempt++)); do
         committed=1
         printf 'Earshot is ready at http://127.0.0.1:8090/healthz\n'
         printf 'Proxy /earshot to http://127.0.0.1:8090 and strip the prefix.\n'
+        printf 'Create a token for a client, or see and revoke tokens, with:\n'
+        printf '  "%s" token create "what it is for"\n' "$binary"
+        printf '  "%s" token list\n' "$binary"
+        printf '  "%s" token revoke "what it is for"\n' "$binary"
         exit 0
     fi
     sleep 1

@@ -69,7 +69,7 @@ type Config struct {
 	Version    string
 	MaxBytes   int64
 	MaxSeconds int
-	Tokens     [][sha256.Size]byte
+	Tokens     func() [][sha256.Size]byte // the hashes that count now
 	NoAuth     bool
 	Queue      int
 	Info       EngineInfo
@@ -134,7 +134,7 @@ func NewHandler(config Config, engine Engine) http.Handler {
 }
 
 func (config Config) checkAuth(w http.ResponseWriter, r *http.Request) bool {
-	if config.NoAuth || authorized(r.Header.Get("Authorization"), config.Tokens) {
+	if config.NoAuth || authorized(r.Header.Get("Authorization"), config.Tokens()) {
 		return true
 	}
 	w.Header().Set("WWW-Authenticate", "Bearer")
