@@ -13,7 +13,8 @@ apps can run it for their users. See [Set up Earshot](docs/setup.md).
 ## Run locally
 
 On Apple Silicon, install Go, Python 3.12, and FFmpeg with the
-[`fd` protocol](https://ffmpeg.org/ffmpeg-protocols.html#fd) available.
+[`fd` protocol](https://ffmpeg.org/ffmpeg-protocols.html#fd) available. On macOS 27,
+`go run` needs Go 1.24 or newer.
 
 ```sh
 python3.12 -m venv .venv
