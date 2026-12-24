@@ -42,12 +42,19 @@ func parseEntry(line string) (e entry, ok bool, err error) {
 	if line == "" || line[0] == '#' {
 		return entry{}, false, nil
 	}
-	line, note, _ := strings.Cut(line, "#")
-	e.created = strings.TrimSpace(strings.TrimPrefix("#"+note, createdMark))
-	if _, err := time.Parse(time.DateOnly, e.created); err != nil {
-		e.created = ""
-	}
 	fields := strings.Fields(line)
+	// A comment begins with a word that begins with #, so "a#b" is a name.
+	for i, field := range fields {
+		if field[0] != '#' {
+			continue
+		}
+		date, _ := strings.CutPrefix(strings.Join(fields[i:], " "), createdMark)
+		if _, err := time.Parse(time.DateOnly, date); err == nil {
+			e.created = date
+		}
+		fields = fields[:i]
+		break
+	}
 	if len(fields) < 2 {
 		return entry{}, false, errors.New("invalid token entry")
 	}

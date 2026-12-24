@@ -33,8 +33,8 @@ func must(t *testing.T, args ...string) (stdout, stderr string) {
 
 func TestParseTokens(t *testing.T) {
 	hash := sha256.Sum256([]byte("test token"))
-	entries, err := parseTokens([]byte(fmt.Sprintf("# comment\n\n%x client\n%X  Shotcaller on the MacBook # created 2026-12-24\n", hash, hash)))
-	want := []entry{{hash, "client", ""}, {hash, "Shotcaller on the MacBook", "2026-12-24"}}
+	entries, err := parseTokens([]byte(fmt.Sprintf("# comment\n\n%x client\n%X  Shotcaller on the MacBook # created 2026-12-24\n%x a#b # mine\n", hash, hash, hash)))
+	want := []entry{{hash, "client", ""}, {hash, "Shotcaller on the MacBook", "2026-12-24"}, {hash, "a#b", ""}}
 	if err != nil || !slices.Equal(entries, want) {
 		t.Fatalf("%+v, %v", entries, err)
 	}
