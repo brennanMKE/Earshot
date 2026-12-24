@@ -95,6 +95,7 @@ queue tries `busy`, `unavailable` and `network` again by itself. For
 | `push(samples)` | takes a `Float32Array` of mono samples, of any length |
 | `finish()` | ends the turn now; `onTurn` follows once its text is known |
 | `cancel()` | forgets everything that is not a turn yet |
+| `discard()` | forgets only the turn that is still open |
 | `retry()` | tries the failed piece again |
 | `ignore(on)` | ignores all sound while on; see below |
 
@@ -130,6 +131,10 @@ does not, such as after "and" or without a period. To change that:
 
 These defaults are estimates. They have been tested with recorded and generated
 sound, not yet with people in different rooms. Issue 0006 tracks that.
+
+The segmenter goes by loudness alone. It learns a steady noise, such as a fan,
+within about 5 s, and ignores typing. It cannot tell the user from another person
+nearby, or from a television. Loud music can join the start of a turn.
 
 ## If your app speaks
 

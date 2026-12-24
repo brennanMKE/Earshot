@@ -56,6 +56,19 @@ export class TranscriptionQueue {
     this.#setFull(false);
   }
 
+  // Forgets the pieces for which unwanted(segment) is true.
+  drop(unwanted) {
+    const [first] = this.items;
+    this.items = this.items.filter((segment) => !unwanted(segment));
+    if (first !== this.items[0]) { // it was being tried, or had failed
+      this.running?.abort();
+      this.clearTimer(this.timer);
+      this.failed = this.running = this.timer = null;
+    }
+    if (!this.items.length) this.#setFull(false);
+    this.#next();
+  }
+
   #setFull(full) {
     if (this.full === full) return;
     this.full = full;

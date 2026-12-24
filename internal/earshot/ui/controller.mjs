@@ -77,6 +77,15 @@ export class TurnController {
     this.closed = [];
   }
 
+  // Forgets only the turn that is still open. Turns that ended by finish(),
+  // ignore() or their length still get their text.
+  discard() {
+    const {turn} = this;
+    this.segmenter.reset();
+    this.turn = null;
+    if (turn) this.queue.drop((segment) => segment.turn === turn);
+  }
+
   retry() { this.queue.retry(); }
 
   // While on, all sound is ignored, because it is the client's own. Speech that

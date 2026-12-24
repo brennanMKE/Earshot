@@ -408,3 +408,29 @@ for (const [name, ratio] of [["fan", 20], ["fan", 10], ["fan", 5], ["typing", 20
     assert.equal(r.segmenter.speaking, false);
   });
 }
+
+test("discard forgets only the open turn", async () => {
+  const r = controller(["One.", "Two.", "Three."]);
+  let ready; r.slow = new Promise((resolve) => { ready = resolve; });
+  await r.hear([1, 0.1]);
+  r.turn.finish(); // waits for its text
+  await r.hear([1, 0.1], [0.7, 0], [0.5, 0.1]);
+  r.turn.discard();
+  assert.equal(r.turn.open, true);
+  r.slow = null; ready(); await settle(); await r.hear([3, 0]);
+  assert.deepEqual([r.turns, r.asked, r.turn.open], [["One."], 1, false]);
+  await r.hear([1, 0.1], [2, 0]);
+  assert.deepEqual(r.turns, ["One.", "Two."]);
+});
+
+test("discard aborts a request, or a failure, of the open turn", async () => {
+  const r = queue();
+  r.add("a"); r.add("b"); r.add("c"); await settle();
+  r.queue.drop((s) => s.name !== "c"); await settle();
+  assert.equal(r.asked[0].signal.aborted, true);
+  r.asked[0].resolve("Late."); r.asked[1].reject(failure("unauthorized")); await settle();
+  assert.deepEqual([r.asked[1].name, r.errors, r.texts], ["c", ["unauthorized"], []]);
+  r.add("d"); r.queue.drop((s) => s.name === "c"); await settle();
+  r.asked[2].resolve("Four."); await settle();
+  assert.deepEqual([r.texts, r.queue.pending], [[["d", "Four."]], 0]);
+});
