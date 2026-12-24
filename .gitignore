@@ -17,3 +17,6 @@ tokens.txt
 
 # Machine-specific deployment notes
 /LOCAL.md
+
+# Tokens for people on this computer
+*.token.txt
