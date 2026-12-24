@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"sync"
 	"syscall"
 	"time"
 
@@ -22,6 +23,10 @@ var workerSource string
 
 const sampleRate = 16000
 
+// How long a cancelled inference may still run. Short clips end within this
+// time, and loading the model again would take about as long.
+const linger = 4 * time.Second
+
 type Engine struct {
 	ffmpeg string
 	python string
@@ -31,6 +36,10 @@ type Engine struct {
 	slot   chan struct{}
 	worker *worker // guarded by slot
 	closed bool
+
+	linger  time.Duration
+	closing chan struct{} // closed by Close
+	close   sync.Once
 }
 
 type worker struct {
@@ -59,7 +68,7 @@ func Open(ctx context.Context, ffmpeg, python, model, dir string) (*Engine, erro
 	}
 	engine := &Engine{
 		ffmpeg: ffmpeg, python: python, model: model, dir: dir,
-		slot: make(chan struct{}, 1),
+		slot: make(chan struct{}, 1), linger: linger, closing: make(chan struct{}),
 	}
 	if err := engine.start(ctx, "warm"); err != nil {
 		return nil, err
@@ -111,6 +120,7 @@ func (e *Engine) start(ctx context.Context, options ...string) error {
 }
 
 func (e *Engine) Close() {
+	e.close.Do(func() { close(e.closing) })
 	e.slot <- struct{}{}
 	defer func() { <-e.slot }()
 	e.closed = true
@@ -144,10 +154,15 @@ func (w *worker) read() (reply, error) {
 func (e *Engine) Transcribe(ctx context.Context, input earshot.Input) (earshot.Result, error) {
 	select {
 	case e.slot <- struct{}{}:
-		defer func() { <-e.slot }()
 	case <-ctx.Done():
 		return earshot.Result{}, ctx.Err()
 	}
+	abandoned := false
+	defer func() {
+		if !abandoned {
+			<-e.slot
+		}
+	}()
 	if e.closed {
 		return earshot.Result{}, errors.New("MLX worker is closed")
 	}
@@ -167,15 +182,23 @@ func (e *Engine) Transcribe(ctx context.Context, input earshot.Input) (earshot.R
 		}
 	}
 	current := e.worker
-	stop := context.AfterFunc(ctx, func() { _ = current.cmd.Process.Kill() })
-	message, err := current.transcribe(wav, input)
-	stop()
-	if ctx.Err() != nil || err != nil {
-		e.reset()
-		if ctx.Err() != nil {
-			return earshot.Result{}, ctx.Err()
+	done := make(chan outcome, 1)
+	go func() {
+		message, err := current.transcribe(wav, input)
+		done <- outcome{message, err}
+	}()
+	var message reply
+	select {
+	case result := <-done:
+		if result.err != nil {
+			e.reset()
+			return earshot.Result{}, result.err
 		}
-		return earshot.Result{}, err
+		message = result.reply
+	case <-ctx.Done():
+		abandoned = true
+		go e.abandon(done)
+		return earshot.Result{}, ctx.Err()
 	}
 	switch message.Error {
 	case "":
@@ -189,6 +212,31 @@ func (e *Engine) Transcribe(ctx context.Context, input earshot.Input) (earshot.R
 		return earshot.Result{}, earshot.ErrBadLanguage
 	default:
 		return earshot.Result{}, errors.New("MLX inference failed")
+	}
+}
+
+type outcome struct {
+	reply reply
+	err   error
+}
+
+// abandon takes over the slot of a cancelled request. It drops the late answer,
+// so the model can stay in memory, but ends a worker that takes too long.
+func (e *Engine) abandon(done <-chan outcome) {
+	defer func() { <-e.slot }()
+	timer := time.NewTimer(e.linger)
+	defer timer.Stop()
+	select {
+	case result := <-done:
+		if result.err != nil {
+			e.reset()
+		}
+	case <-timer.C:
+		e.reset()
+		<-done
+	case <-e.closing:
+		e.reset()
+		<-done
 	}
 }
 
