@@ -1,20 +1,21 @@
 // Checks live listening in a real browser, from a file in place of a microphone
 // to the text of a turn.
 //
-//   node scripts/check-ui.mjs <chromium> <base URL> <clip.wav> [expected word]
+//   node scripts/check-ui.mjs <chromium> <base URL> <clip.wav> [word in each turn]...
 //
-// The base URL is a running server without a token, such as
-// http://127.0.0.1:8090. The page is opened through a proxy under /earshot/, to
+// The base URL is a running server, such as http://127.0.0.1:8090. If it needs a
+// token, set EARSHOT_TOKEN. It uses the page's own buttons, then uploads the clip
+// with the form. The page is opened through a proxy under /earshot/, to
 // show that no path assumes the root. The browser is headless with a temporary
 // profile and a fake microphone and keychain, so it causes no system prompts.
 import {spawn} from "node:child_process";
-import {mkdtempSync, rmSync} from "node:fs";
+import {mkdtempSync, readFileSync, rmSync} from "node:fs";
 import http from "node:http";
 import {tmpdir} from "node:os";
 import {join, resolve} from "node:path";
 
-const [browser, base, clip, expected] = process.argv.slice(2);
-if (!clip) throw new Error("usage: check-ui.mjs <chromium> <base URL> <clip.wav> [expected word]");
+const [browser, base, clip, ...expected] = process.argv.slice(2);
+if (!clip) throw new Error("usage: check-ui.mjs <chromium> <base URL> <clip.wav> [word in each turn]...");
 
 const proxy = http.createServer((req, res) => {
   if (!req.url.startsWith("/earshot/")) return res.writeHead(404).end();
@@ -72,13 +73,17 @@ try {
   });
   // The browser lists the page before it has loaded it.
   while (await evaluate("location.href + document.readyState") !== page + "complete") await new Promise((done) => setTimeout(done, 50));
-  const result = await evaluate(`(${inPage})()`);
+  const result = await evaluate(`(${inPage})(${JSON.stringify([process.env.EARSHOT_TOKEN ?? "", Math.max(1, expected.length), readFileSync(clip, "base64")]).slice(1, -1)})`);
   console.log(JSON.stringify(result, null, 2));
   if (result.tracks.some((state) => state !== "ended")) throw new Error("The microphone stayed on.");
+  if (!result.locked) throw new Error("Upload and recording stayed available while listening.");
   if (result.refusals.length) throw new Error("The Content-Security-Policy refused something.");
-  if (result.blocksAfterStop) throw new Error("Samples came after stop.");
-  if (result.turns.length !== 1) throw new Error("The clip should be one turn.");
-  if (expected && !result.turns[0].toLowerCase().includes(expected)) throw new Error(`The text lacks "${expected}".`);
+  if (result.problem || result.state) throw new Error(`The page says: ${result.problem || result.state}`);
+  if (result.turns.length !== Math.max(1, expected.length)) throw new Error("The number of turns is wrong.");
+  expected.forEach((word, i) => {
+    if (!result.turns[i].toLowerCase().includes(word)) throw new Error(`Turn ${i + 1} lacks "${word}".`);
+  });
+  if (!result.upload) throw new Error("The upload gave no transcript.");
   console.log("Live listening works.");
 } catch (error) {
   console.error(error.message);
@@ -99,38 +104,38 @@ try {
 }
 
 // Runs in the page.
-async function inPage() {
-  const refusals = [];
+async function inPage(token, count, clip) {
+  const refusals = [], tracks = [], states = [];
   document.addEventListener("securitypolicyviolation", (e) => refusals.push(`${e.violatedDirective} ${e.blockedURI}`));
-  const tracks = [];
   const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
   navigator.mediaDevices.getUserMedia = async (options) => {
     const stream = await open(options);
     tracks.push(...stream.getTracks());
     return stream;
   };
-  const load = (name) => import(new URL(name, document.baseURI));
-  const [{startCapture}, {TurnController}, {transcriber}] =
-    await Promise.all(["capture.mjs", "controller.mjs", "transcribe.mjs"].map(load));
-  const turns = [], events = [], began = performance.now();
-  const note = (name) => events.push(`${((performance.now() - began) / 1000).toFixed(1)} s ${name}`);
-  let controller = null, blocks = 0, blockSize = 0;
-  const capture = await startCapture({onLost: () => note("lost"), onBlock: (block) => {
-    blocks++;
-    blockSize = block.length;
-    controller?.push(block);
-  }});
-  await new Promise((done) => {
-    controller = new TurnController({sampleRate: capture.sampleRate,
-      transcribe: transcriber({endpoint: new URL("../v1/transcribe", document.baseURI), sampleRate: capture.sampleRate}),
-      onSpeechStart: () => note("speech"), onSpeechEnd: note, onPartial: (text) => note(`partial: ${text}`),
-      onError: (error) => { note(`error ${error.code}`); done(); },
-      onTurn: (text) => { note("turn"); turns.push(text); done(); }});
-    setTimeout(done, 30000);
-  });
-  capture.stop();
-  const count = blocks;
-  await new Promise((done) => setTimeout(done, 200));
-  return {sampleRate: capture.sampleRate, blockSize, blocksAfterStop: blocks - count,
-    tracks: tracks.map((track) => track.readyState), refusals, events, turns};
+  const $ = (id) => document.getElementById(id);
+  const until = async (done) => {
+    for (let i = 0; i < 400 && !done(); i++) await new Promise((next) => setTimeout(next, 100));
+  };
+  const began = performance.now();
+  new MutationObserver(() => {
+    if ($("live-state").textContent) states.push(`${((performance.now() - began) / 1000).toFixed(1)} s ${$("live-state").textContent}`);
+  }).observe($("live-state"), {childList: true});
+  if ($("token")) $("token").value = token;
+  $("listen").click();
+  await until(() => $("turns").children.length >= count || $("live-problem").textContent);
+  const locked = $("audio").disabled && $("record").disabled && $("language").disabled;
+  $("listen").click();
+  await until(() => !$("listen").disabled);
+  const result = {tracks: tracks.map((track) => track.readyState), refusals, states, locked,
+    state: $("live-state").textContent, problem: $("live-problem").textContent,
+    turns: [...$("turns").children].map((item) => item.textContent)};
+
+  const files = new DataTransfer();
+  files.items.add(new File([Uint8Array.from(atob(clip), (c) => c.charCodeAt(0))], "clip.wav", {type: "audio/wav"}));
+  $("audio").files = files.files;
+  $("audio").dispatchEvent(new Event("change"));
+  $("submit").click();
+  await until(() => !$("result").hidden || $("status").hasAttribute("data-error"));
+  return {...result, upload: $("text").value, uploadStatus: $("status").textContent};
 }

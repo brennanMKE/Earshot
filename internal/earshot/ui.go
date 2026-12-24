@@ -30,7 +30,7 @@ func registerUI(mux *http.ServeMux, config Config) {
 			MaxSeconds   int
 		}{!config.NoAuth, config.MaxBytes, config.MaxSeconds})
 	})
-	for _, asset := range []string{"style.css", "app.js", "capture.mjs", "capture-worklet.js", "controller.mjs", "queue.mjs", "segmenter.mjs", "transcribe.mjs", "wav.mjs"} {
+	for _, asset := range []string{"style.css", "app.js", "capture.mjs", "capture-worklet.js", "controller.mjs", "listening.mjs", "queue.mjs", "segmenter.mjs", "transcribe.mjs", "wav.mjs"} {
 		mux.HandleFunc("GET /ui/"+asset, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Cache-Control", "no-cache")

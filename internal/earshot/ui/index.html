@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Earshot</title>
   <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+  <script src="app.js" type="module"></script>
 </head>
 <body>
   <main>
     <header>
       <h1>Earshot</h1>
-      <p>Transcribe an audio clip on your Mac.</p>
+      <p>Transcribe an audio clip on your Mac, or just talk.</p>
     </header>
     <form id="transcription" autocomplete="off" data-max-bytes="{{.MaxBytes}}" data-max-seconds="{{.MaxSeconds}}">
       <div class="upload">
@@ -33,6 +33,20 @@
       {{end}}
       <button id="submit" type="submit" disabled>Transcribe</button>
     </form>
+    <section id="live">
+      <h2>Hands-free</h2>
+      <p id="live-help">Talk, and each turn appears when you finish. It uses the language above.</p>
+      <div class="buttons">
+        <button id="listen" type="button" hidden>Start listening</button>
+        <button id="done" class="secondary" type="button" hidden>Done</button>
+        <button id="retry" class="secondary" type="button" hidden>Try again</button>
+        <button id="discard" class="secondary" type="button" hidden>Discard</button>
+      </div>
+      <p id="live-state" role="status"></p>
+      <p id="live-problem" role="alert" data-error></p>
+      <ol id="turns" role="log" aria-label="Turns" hidden></ol>
+      <p id="partial" hidden></p>
+    </section>
     <p id="status" role="status" aria-live="polite" hidden></p>
     <section id="result" hidden>
       <h2>Transcript</h2>

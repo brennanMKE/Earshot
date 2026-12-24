@@ -1,4 +1,5 @@
-"use strict";
+import {captureProblem, supported} from "./capture.mjs";
+import {Listening} from "./listening.mjs";
 
 const form = document.querySelector("#transcription");
 const audio = document.querySelector("#audio");
@@ -25,6 +26,28 @@ const details = document.querySelector("#details");
 const endpoint = new URL("../v1/transcribe", window.location.href);
 const languages = typeof Intl.DisplayNames === "function" ?
   new Intl.DisplayNames([navigator.language], {type: "language"}) : null;
+const problems = {
+  unauthorized: "The access token is missing or invalid.",
+  too_large: "That clip exceeds the upload size or duration limit.",
+  no_speech: "No speech was detected in that clip.",
+  unsupported_media: "Earshot couldn’t decode that audio file.",
+  busy: "Earshot is busy. Please try again shortly.",
+  unavailable: "Earshot is unavailable. Please try again shortly.",
+  network: "Couldn’t reach Earshot. Check your connection and try again.",
+};
+const language = document.querySelector("#language");
+const listen = document.querySelector("#listen");
+const done = document.querySelector("#done");
+const retry = document.querySelector("#retry");
+const discard = document.querySelector("#discard");
+const liveState = document.querySelector("#live-state");
+const liveProblem = document.querySelector("#live-problem");
+const turns = document.querySelector("#turns");
+const partial = document.querySelector("#partial");
+const states = {
+  off: "", starting: "Allow microphone access to start listening.", listening: "Listening.", hearing: "Hearing speech…",
+  transcribing: "Transcribing…", waiting: "Waiting in case there is more…", failed: "Speech is waiting to be transcribed.",
+};
 
 function showStatus(message, error = false) {
   status.textContent = message;
@@ -33,12 +56,72 @@ function showStatus(message, error = false) {
 }
 
 function updateControls() {
-  audio.disabled = uploading || awaitingMic || Boolean(active);
-  record.disabled = uploading || awaitingMic || Boolean(active?.stopping);
+  const listening = live.state !== "off";
+  audio.disabled = listening || uploading || awaitingMic || Boolean(active);
+  record.disabled = listening || uploading || awaitingMic || Boolean(active?.stopping);
   record.textContent = awaitingMic ? "Waiting for microphone…" :
     active ? "Stop recording" : "Record audio";
-  button.disabled = uploading || awaitingMic || Boolean(active) ||
+  button.disabled = listening || uploading || awaitingMic || Boolean(active) ||
     !(recordedFile || audio.files[0]);
+  language.disabled = listening;
+  // A refused token can be corrected before trying again.
+  if (token) token.disabled = listening && live.failure?.code !== "unauthorized";
+  updateListening();
+}
+
+const live = new Listening({endpoint, maxBytes, maxSeconds, onChange: updateControls,
+  onTurn: (text, {incomplete}) => {
+    const item = document.createElement("li");
+    item.textContent = text + (incomplete ? " (Some speech is missing here.)" : "");
+    if (language.value) item.lang = language.value;
+    turns.append(item);
+    turns.hidden = false;
+  },
+  onLost: () => { liveProblem.textContent = "The microphone stopped, so listening ended. Check it and start again."; },
+  onFull: (full) => {
+    liveProblem.textContent = full ? "Too much speech is waiting for Earshot. What you say now is lost." : "";
+  }});
+
+function updateListening() {
+  const {state, failure} = live;
+  listen.textContent = live.open ? "Stop listening" : "Start listening";
+  // After a stop, the last speech may still need a moment.
+  listen.disabled = uploading || awaitingMic || Boolean(active) || (state !== "off" && !live.open);
+  done.hidden = !["hearing", "transcribing", "waiting"].includes(state) || !live.open;
+  discard.hidden = !["hearing", "transcribing", "waiting", "failed"].includes(state);
+  retry.hidden = !failure;
+  if (liveState.textContent !== states[state]) liveState.textContent = states[state];
+  if (failure) {
+    liveProblem.textContent = problems[failure.code] ?? "Transcription failed. Try again, or discard this speech.";
+    liveProblem.dataset.failure = "";
+  } else if ("failure" in liveProblem.dataset) {
+    liveProblem.textContent = "";
+    delete liveProblem.dataset.failure;
+  }
+  partial.textContent = live.text;
+  partial.hidden = !live.text;
+}
+
+listen.addEventListener("click", async () => {
+  if (live.open) return live.stop();
+  if (token && !token.reportValidity()) return;
+  liveProblem.textContent = "";
+  try {
+    await live.start({language: language.value, token: token?.value.trim()});
+  } catch (error) {
+    liveProblem.textContent = captureProblem(error);
+  }
+});
+done.addEventListener("click", () => live.finish());
+discard.addEventListener("click", () => live.discard());
+retry.addEventListener("click", () => {
+  if (!token || token.disabled || token.reportValidity()) live.retry(token?.value.trim());
+});
+listen.hidden = !supported();
+if (!supported()) {
+  document.querySelector("#live-help").textContent = window.isSecureContext ?
+    "This browser can’t listen live. You can still record or upload a clip." :
+    "To talk hands-free, open this page over HTTPS.";
 }
 
 function clearRecording() {
@@ -176,6 +259,10 @@ window.addEventListener("pagehide", () => {
     stopTracks(capture.stream);
   }
   clearRecording();
+  live.close();
+  turns.replaceChildren();
+  turns.hidden = true;
+  liveProblem.textContent = "";
   updateControls();
 });
 
@@ -207,14 +294,7 @@ form.addEventListener("submit", async (event) => {
     });
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
-      const messages = {
-        unauthorized: "The access token is missing or invalid.",
-        too_large: "That clip exceeds the upload size or duration limit.",
-        no_speech: "No speech was detected in that clip.",
-        unsupported_media: "Earshot couldn’t decode that audio file.",
-        busy: "Earshot is busy. Please try again shortly.",
-      };
-      showStatus(messages[payload?.error?.code] ??
+      showStatus(problems[payload?.error?.code] ??
         "Transcription failed (HTTP " + response.status + ").", true);
       return;
     }
@@ -228,7 +308,7 @@ form.addEventListener("submit", async (event) => {
     result.hidden = false;
     showStatus("Transcription complete.");
   } catch {
-    showStatus("Couldn’t reach Earshot. Check your connection and try again.", true);
+    showStatus(problems.network, true);
   } finally {
     uploading = false;
     updateControls();

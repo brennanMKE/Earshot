@@ -63,5 +63,11 @@ button:disabled { opacity: .65; cursor: default; }
 #preview { width: 100%; }
 :focus-visible { outline: 2px solid #235744; outline-offset: 2px; }
 #status, section { margin-top: 1rem; }
-#status[data-error] { color: #952c28; }
+[data-error] { color: #952c28; }
 textarea { margin: .75rem 0 0; resize: vertical; }
+.buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+#turns { margin: .75rem 0 0; padding-inline-start: 1.5rem; }
+#turns li { margin-top: .35rem; overflow-wrap: anywhere; }
+#partial { border-inline-start: 3px solid #92a38e; padding-inline-start: .75rem; font-style: italic; overflow-wrap: anywhere; }
+#live p:empty { display: none; }
+[hidden] { display: none !important; }
