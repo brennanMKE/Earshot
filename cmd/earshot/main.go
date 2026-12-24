@@ -25,7 +25,11 @@ const version = "0.2.0-dev"
 var logger = slog.New(slog.NewJSONHandler(os.Stderr, nil))
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	err := run(os.Args[1:])
+	if errors.Is(err, errReported) {
+		os.Exit(1)
+	}
+	if err != nil {
 		logger.Error("earshot", "error", err)
 		os.Exit(1)
 	}
@@ -33,14 +37,19 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: earshot <serve|fetch-model|token>")
+		return errors.New("usage: earshot <serve|setup|token|fetch-model|version>")
 	}
 	switch args[0] {
 	case "-h", "--help":
-		fmt.Println("usage: earshot <serve|fetch-model|token>")
+		fmt.Println("usage: earshot <serve|setup|token|fetch-model|version>")
 		return nil
 	case "serve":
 		return serve(args[1:])
+	case "setup":
+		return setupCommand(args[1:])
+	case "version":
+		fmt.Println(version)
+		return nil
 	case "fetch-model":
 		return fetchModel(args[1:])
 	case "token":

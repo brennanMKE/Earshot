@@ -5,6 +5,11 @@
 A local speech-to-text server for Apple Silicon. Earshot uses Whisper to
 transcribe audio clips, such as voice messages, for other apps on a private network.
 
+## Install
+
+`earshot setup` installs Earshot with everything it needs, and starts it. Other
+apps can run it for their users. See [Set up Earshot](docs/setup.md).
+
 ## Run locally
 
 On Apple Silicon, install Go, Python 3.12, and FFmpeg with the

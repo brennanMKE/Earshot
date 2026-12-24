@@ -56,13 +56,10 @@ type reply struct {
 	Languages []string `json:"languages"`
 }
 
-// Open starts the worker and waits until its model has loaded.
+// Open starts the worker and waits until its model has loaded. FFmpeg may be
+// missing: then only WAV with 16-bit PCM samples works.
 func Open(ctx context.Context, ffmpeg, python, model, dir string) (*Engine, error) {
-	ffmpeg, err := exec.LookPath(ffmpeg)
-	if err != nil {
-		return nil, fmt.Errorf("find FFmpeg: %w", err)
-	}
-	python, err = exec.LookPath(python)
+	python, err := exec.LookPath(python)
 	if err != nil {
 		return nil, fmt.Errorf("find MLX Python: %w", err)
 	}
@@ -84,7 +81,8 @@ func (e *Engine) Info() earshot.EngineInfo {
 // start runs a worker. The option "warm" makes it run once before it is ready.
 // A restart leaves that out, because a request is already waiting for it.
 func (e *Engine) start(ctx context.Context, options ...string) error {
-	cmd := exec.Command(e.python, append([]string{"-u", "-c", workerSource, e.dir}, options...)...)
+	// -I keeps packages and settings of the person's own Python out.
+	cmd := exec.Command(e.python, append([]string{"-I", "-u", "-c", workerSource, e.dir}, options...)...)
 	// Terminal interrupts should reach the server without stopping active inference.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	input, err := cmd.StdinPipe()
@@ -257,6 +255,13 @@ func (w *worker) transcribe(wav []byte, input earshot.Input) (reply, error) {
 }
 
 func decode(ctx context.Context, ffmpeg string, input earshot.Input) ([]byte, error) {
+	if wav, ok := readWAV(input.Audio, input.MaxSeconds); ok {
+		return wav, nil
+	}
+	ffmpeg, err := exec.LookPath(ffmpeg)
+	if err != nil {
+		return nil, earshot.ErrOnlyWAV
+	}
 	// Some MP4 files require seeking. Give FFmpeg a seekable descriptor without
 	// letting the demuxer open arbitrary paths or reach the network.
 	file, err := os.CreateTemp("", "earshot-audio-*")

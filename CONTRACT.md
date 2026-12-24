@@ -45,7 +45,7 @@ Use the code for program logic.
 | 400 | `bad_request` | Invalid multipart body, missing or empty file, or invalid fields. |
 | 401 | `unauthorized` | Missing or invalid bearer token. |
 | 413 | `too_large` | Request size or decoded duration exceeds the configured limit. |
-| 415 | `unsupported_media` | Audio decoding fails. |
+| 415 | `unsupported_media` | Audio decoding fails, or the server has no FFmpeg and the audio is not WAV with 16-bit PCM samples. |
 | 422 | `no_speech` | No speech was detected. |
 | 503 | `busy` | The queue is full. The response includes `Retry-After: 1`. |
 | 503 | `unavailable` | The transcription engine is unavailable. |

@@ -3,8 +3,21 @@
 import io
 import json
 import sys
+import types
 import wave
 from importlib.metadata import version
+
+
+def stand_in(name, **attributes):
+    """mlx_whisper imports some large packages that only word timestamps and
+    downloads need. Earshot uses neither, so it neither loads nor installs them."""
+    sys.modules[name] = types.ModuleType(name)
+    vars(sys.modules[name]).update(attributes)
+
+
+stand_in("numba", jit=lambda **_: lambda function: function)
+stand_in("scipy", signal=None)
+stand_in("huggingface_hub", snapshot_download=None)
 
 import mlx.core as mx
 import mlx_whisper

@@ -1,0 +1,50 @@
+[
+  {
+    "name": "cpython-3.12.16+20261215-aarch64-apple-darwin-install_only_stripped.tar.gz",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-aarch64-apple-darwin-install_only_stripped.tar.gz",
+    "size": 22754654,
+    "sha256": "608715a9847420a9928bdf8d2fb8138b85fdd688880a5f957c25513160597255"
+  },
+  {
+    "name": "mlx-0.32.5-cp312-cp312-macosx_14_0_arm64.whl",
+    "url": "https://files.pythonhosted.org/packages/e1/54/f82a1fe2a82f105ab97233963a2070b40210cc6e7ffad840fcb70befa1b5/mlx-0.32.5-cp312-cp312-macosx_14_0_arm64.whl",
+    "size": 675709,
+    "sha256": "d3564cd8286642ce93d74f7a303899c15a45705278766a09c34fa155da4489c4"
+  },
+  {
+    "name": "mlx_metal-0.32.5-py3-none-macosx_14_0_arm64.whl",
+    "url": "https://files.pythonhosted.org/packages/82/9f/de0f97f5f59cef6335c5a22ce9f262da0f1743f70e7ab080286f5fb3bdee/mlx_metal-0.32.5-py3-none-macosx_14_0_arm64.whl",
+    "size": 45802982,
+    "sha256": "c662c3543b9c5da2cbe121269cdf099d14447a48dac2d4d3e96965df3629c787"
+  },
+  {
+    "name": "mlx_whisper-0.4.3-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/22/b7/a35232812a2ccfffcb7614ba96a91338551a660a0e9815cee668bf5743f0/mlx_whisper-0.4.3-py3-none-any.whl",
+    "size": 890544,
+    "sha256": "6b82b6597a994643a3e5496c7bc229a672e5ca308458455bfe276e76ae024489"
+  },
+  {
+    "name": "numpy-2.5.5-cp312-cp312-macosx_14_0_arm64.whl",
+    "url": "https://files.pythonhosted.org/packages/8a/92/6de34324a266b73c04ba977db5864b9016500076b26f09078a565f527d34/numpy-2.5.5-cp312-cp312-macosx_14_0_arm64.whl",
+    "size": 5513680,
+    "sha256": "a3856a97e48ed8371c680fb04120b99fbcc29f2076ebe6dc3deb34f77947c5ca"
+  },
+  {
+    "name": "tiktoken-0.14.0-cp312-cp312-macosx_11_0_arm64.whl",
+    "url": "https://files.pythonhosted.org/packages/69/9f/fe6b1aca23331aa5271df5a4bd07bf68a7059254d47faee1b8272592a777/tiktoken-0.14.0-cp312-cp312-macosx_11_0_arm64.whl",
+    "size": 1038499,
+    "sha256": "d6cebe67765569df3dafac8474e4eccf5c19d24140492567a5e58a11445732a4"
+  },
+  {
+    "name": "regex-2026.12.23-cp312-cp312-macosx_11_0_arm64.whl",
+    "url": "https://files.pythonhosted.org/packages/e3/08/4d8ac9d502671838d4cf2a2497bce97ad84999486815cc7592d46ea61292/regex-2026.12.23-cp312-cp312-macosx_11_0_arm64.whl",
+    "size": 301779,
+    "sha256": "200e3fef83952c3ca9016a7253cfa5347ce284b6735abaa923ae08cd02cd81fe"
+  },
+  {
+    "name": "tqdm-4.70.2-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/62/3b/1be88874b4a3ba59026e1eb28bf3a1e9b56641162e86cbfd38baeb3282d9/tqdm-4.70.2-py3-none-any.whl",
+    "size": 80326,
+    "sha256": "5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e"
+  }
+]

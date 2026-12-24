@@ -26,6 +26,7 @@ const (
 var (
 	ErrTooLarge    = errors.New("audio exceeds the duration limit")
 	ErrUnsupported = errors.New("audio could not be decoded")
+	ErrOnlyWAV     = errors.New("audio needs FFmpeg, which is missing")
 	ErrBadLanguage = errors.New("language unsupported by the engine")
 	ErrNoSpeech    = errors.New("audio contains no speech")
 )
@@ -178,6 +179,8 @@ func transcribe(w http.ResponseWriter, r *http.Request, config Config, engine En
 		return Result{}, badRequest
 	case errors.Is(err, ErrUnsupported):
 		return Result{}, unsupported
+	case errors.Is(err, ErrOnlyWAV):
+		return Result{}, onlyWAV
 	case errors.Is(err, ErrNoSpeech):
 		return Result{}, noSpeech
 	case err != nil:
@@ -298,6 +301,7 @@ var (
 	unauthorized = &requestError{401, "unauthorized", "A valid bearer token is required."}
 	tooLarge     = &requestError{413, "too_large", "Audio exceeds a configured limit."}
 	unsupported  = &requestError{415, "unsupported_media", "Audio could not be decoded."}
+	onlyWAV      = &requestError{415, "unsupported_media", "This server has no FFmpeg, so it takes only WAV with 16-bit PCM samples."}
 	noSpeech     = &requestError{422, "no_speech", "Audio contains no speech."}
 	busy         = &requestError{503, "busy", "The transcription queue is full."}
 	unavailable  = &requestError{503, "unavailable", "Transcription engine unavailable."}

@@ -6,6 +6,9 @@ account running the LaunchAgent needs a logged-in macOS GUI session with Metal
 available. Roll out one instance at a time and verify it before updating the
 next instance.
 
+[`earshot setup`](setup.md) does all of the first two parts with one command, and
+also updates an install made with the steps below.
+
 ## Prepare the runtime
 
 Install FFmpeg with the `fd` input protocol and Python 3.12. The example below
