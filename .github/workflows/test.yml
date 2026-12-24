@@ -6,7 +6,26 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  # What does not need a Mac. GitHub sometimes has no free Mac for a long time.
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false # there are no dependencies
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: test -z "$(gofmt -l cmd internal)"
+      - run: go vet ./internal/...
+      - run: go test -race ./internal/...
+      - run: node --test 'internal/earshot/uitest/*.test.mjs'
+      - run: bash -n deploy/install.sh scripts/build-release.sh
+      - run: python3 -m py_compile scripts/discover.py internal/mlx/worker.py
+  mac:
     runs-on: macos-latest
     timeout-minutes: 15
     strategy:
@@ -18,13 +37,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ matrix.go }}
-          cache: false # there are no dependencies
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: test -z "$(gofmt -l cmd internal)"
+          cache: false
       - run: go vet ./...
-      - run: go test -race ./...
-      - run: node --test 'internal/earshot/uitest/*.test.mjs'
-      - run: bash -n deploy/install.sh
-      - run: python3 -m py_compile scripts/discover.py internal/mlx/worker.py
+      # Go 1.22 needs Apple's linker for programs that run on the newest macOS.
+      - run: go test -ldflags=-linkmode=external ./...
+      - run: scripts/build-release.sh

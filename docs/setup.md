@@ -44,7 +44,8 @@ The model and the tokens stay, unless you add `--model` and `--tokens`.
 
 ## For apps
 
-Put the program in your app and run `earshot setup --json`. Standard output then
+Build the program with `scripts/build-release.sh`, which also writes its SHA-256.
+Put it in your app, sign it with the app, and run `earshot setup --json`. Standard output then
 has one JSON object per line. Ignore events, keys and codes that you don't know.
 
 ```json
