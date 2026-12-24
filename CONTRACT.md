@@ -106,8 +106,8 @@ has the port to connect to. The TXT record has these keys:
 | --- | --- |
 | `txtvers` | `1`, the version of this format. |
 | `scheme` | `http` or `https`. |
-| `path` | `/`, or a prefix such as `/earshot` without a trailing slash. |
-| `host` | Optional. Use it in place of the SRV target, for example because the certificate names it. |
+| `path` | `/`, or a prefix such as `/earshot` without a trailing slash: letters, digits, `.`, `_`, `~` and `-` between slashes, at most 200 bytes. |
+| `host` | Optional DNS name or IPv4 address. Use it in place of the SRV target, for example because the certificate names it. |
 | `api` | `1`, for the `/v1` endpoints above. |
 | `version` | The server's version, as in `GET /healthz`. |
 | `auth` | `bearer` or `none`. |

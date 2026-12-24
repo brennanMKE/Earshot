@@ -30,7 +30,8 @@ func TestParseAdvertise(t *testing.T) {
 	for _, setting := range []string{
 		"", "on", "name.example", "ftp://name.example", "https://", "https://user:secret@name.example",
 		"https://name.example?a=b", "https://name.example#a", "https://name.example:0", "https://name.example:70000",
-		"https://name.example/" + strings.Repeat("a", 255),
+		"https://name.example/my%20app", "https://name.example/a//b", "https://name.example/a/../b", "https://name.example/..",
+		"https://[::1]:8090", "https://näme.example", "https://name.example/" + strings.Repeat("a", 255),
 	} {
 		if _, err := parseAdvertise(setting); err == nil {
 			t.Errorf("%q was accepted", setting)

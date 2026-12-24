@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/url"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -16,6 +17,11 @@ import (
 const (
 	dnsSD       = "/usr/bin/dns-sd"
 	serviceType = "_earshot._tcp"
+)
+
+var (
+	plainHost = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	plainPath = regexp.MustCompile(`^(/|(/[A-Za-z0-9._~-]+)+)$`)
 )
 
 // advertisement is what clients on the local network can read about this server.
@@ -56,8 +62,9 @@ func parseAdvertise(setting string) (*advertisement, error) {
 	if path == "" {
 		path = "/"
 	}
-	// One TXT string holds at most 255 bytes, with its key.
-	if len("host="+base.Hostname()) > 255 || len("path="+path) > 255 {
+	// Clients skip a service with anything else in these, so refuse it here, where someone sees it.
+	if !plainHost.MatchString(base.Hostname()) || len(base.Hostname()) > 253 ||
+		!plainPath.MatchString(path) || len(path) > 200 || strings.Contains(path+"/", "/../") {
 		return nil, invalid
 	}
 	return &advertisement{scheme: base.Scheme, host: base.Hostname(), port: port, path: path}, nil
