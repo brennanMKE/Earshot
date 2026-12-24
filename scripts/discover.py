@@ -117,7 +117,8 @@ def main():
     if options.json:
         print(json.dumps(servers, indent=2, ensure_ascii=False))
     elif not servers:
-        print(f"No server announces {SERVICE} on this network.")
+        print(f"The search worked, but no server announces {SERVICE} on this network.\n"
+              "An installed server does so only from the version with --advertise on, and once that is set.")
     for entry in [] if options.json else servers:
         features = "unknown" if entry["features"] is None else ", ".join(entry["features"]) or "none"
         print(f"{entry['computer']}\n  {entry['url']}\n  version {entry['version'] or 'unknown'}"
