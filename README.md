@@ -33,6 +33,14 @@ The server verifies the pinned model files at startup and downloads missing
 assets. Set `EARSHOT_MODEL_DIR` to override the default cache path
 `~/.cache/earshot/models`.
 
+On macOS, Earshot announces itself on the local network with mDNS (Bonjour) when
+it listens on all addresses, such as `:8090`, so that clients can find it. It
+announces nothing on a loopback address or any other single address. Behind a
+proxy, set `EARSHOT_ADVERTISE` or pass `--advertise` with the base URL clients
+should use, such as `https://name.example/earshot`. Everyone on the local
+network can read that name. Set it to `off` to announce nothing. See
+[Discovery](CONTRACT.md#discovery).
+
 Set `EARSHOT_QUEUE` or pass `--queue` to change the default of four waiting
 requests. A queue limit of zero allows one active request and no waiting.
 Earshot writes JSON request logs to stderr with status, error code, and

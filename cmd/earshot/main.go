@@ -63,6 +63,7 @@ func serve(args []string) error {
 	fake := flags.Bool("fake-engine", false, "use the development stub without running transcription")
 	ffmpeg := flags.String("ffmpeg", envOr("EARSHOT_FFMPEG", "ffmpeg"), "path to FFmpeg")
 	python := flags.String("python", envOr("EARSHOT_PYTHON", "python3"), "Python interpreter with mlx-whisper installed")
+	advertised := flags.String("advertise", envOr("EARSHOT_ADVERTISE", "auto"), "what to announce on the local network with mDNS: auto, off or a base URL")
 	model, modelDir := modelFlags(flags)
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -84,6 +85,10 @@ func serve(args []string) error {
 	queue, err := strconv.Atoi(*queueLimit)
 	if err != nil || queue < 0 {
 		return errors.New("invalid queue limit")
+	}
+	announcement, err := parseAdvertise(*advertised)
+	if err != nil {
+		return err
 	}
 	config := earshot.Config{
 		Version: version, MaxBytes: size, MaxSeconds: duration, NoAuth: *noAuth,
@@ -125,6 +130,17 @@ func serve(args []string) error {
 		return err
 	}
 	logger.Info("listening", "address", listener.Addr().String(), "version", version, "engine", config.Info.Engine)
+	if *advertised == "auto" {
+		announcement = automatic(listener.Addr())
+	}
+	if announcement != nil {
+		logger.Info("advertising", "service", serviceType, "port", announcement.port)
+		// serveHTTP can also end by itself, so this has its own end.
+		advertising, end := context.WithCancel(ctx)
+		wait := advertise(advertising, dnsSD, announcement.arguments(config.NoAuth))
+		defer wait()
+		defer end()
+	}
 	return serveHTTP(ctx, &server, listener, 30*time.Second)
 }
 

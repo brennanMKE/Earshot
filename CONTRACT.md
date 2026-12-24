@@ -95,3 +95,27 @@ curl --fail-with-body -H "Authorization: Bearer $EARSHOT_TOKEN" \
   -F 'language=ko' \
   http://127.0.0.1:8090/v1/transcribe
 ```
+
+## Discovery
+
+Earshot can announce itself with mDNS as `_earshot._tcp` in `local.`. The
+instance name is the computer's name: a label, not an identity. The SRV record
+has the port to connect to. The TXT record has these keys:
+
+| Key | Value |
+| --- | --- |
+| `txtvers` | `1`, the version of this format. |
+| `scheme` | `http` or `https`. |
+| `path` | `/`, or a prefix such as `/earshot` without a trailing slash. |
+| `host` | Optional. Use it in place of the SRV target, for example because the certificate names it. |
+| `api` | `1`, for the `/v1` endpoints above. |
+| `version` | The server's version, as in `GET /healthz`. |
+| `auth` | `bearer` or `none`. |
+
+The base URL is `scheme://host:port` followed by `path`, with the SRV target if
+there is no `host`. Ignore keys you do not know, and skip a service whose
+`txtvers` or `api` you do not support.
+
+Anyone on the network can announce a false server. Let the person choose, and
+never send a token to a server only because it was discovered. mDNS does not
+leave the local network, so keep a way to type an address in.
