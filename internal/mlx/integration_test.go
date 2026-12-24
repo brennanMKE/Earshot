@@ -124,6 +124,20 @@ func TestMLXIntegration(t *testing.T) {
 			t.Fatalf("unsupported language returned %v", err)
 		}
 	})
+	t.Run("loops", func(t *testing.T) {
+		setup, _, _ := strings.Cut(workerSource, "SAMPLE_RATE = ")
+		check := exec.CommandContext(ctx, python, "-I", "-c", setup+`
+ratio = mlx_whisper.decoding.compression_ratio
+hindi = "इस पुल के नीचे की ऊंचाई पंद्रह मीटर है और इसका निर्माण पिछले साल अगस्त में पूरा हुआ था, लेकिन यह अभी भी बंद है। "
+chinese = "桥下垂直净空15米，该项目于2011年8月完工，"
+assert ratio(hindi) < 1.6, ratio(hindi)
+assert ratio(hindi * 4) > 2.4, ratio(hindi * 4)
+assert ratio(chinese * 5) > 2.4, ratio(chinese * 5)
+`)
+		if output, err := check.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, output)
+		}
+	})
 	t.Run("worker restart", func(t *testing.T) {
 		if err := firstWorker.cmd.Process.Kill(); err != nil {
 			t.Fatal(err)

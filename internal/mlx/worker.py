@@ -5,6 +5,7 @@ import json
 import sys
 import types
 import wave
+import zlib
 from importlib.metadata import version
 
 
@@ -21,9 +22,25 @@ stand_in("huggingface_hub", snapshot_download=None)
 
 import mlx.core as mx
 import mlx_whisper
+import mlx_whisper.decoding
 import numpy as np
 from mlx_whisper.transcribe import ModelHolder
 from mlx_whisper.tokenizer import LANGUAGES
+
+
+def compression_ratio(text, original=mlx_whisper.decoding.compression_ratio):
+    """Whisper decodes again, up to five times, when text compresses so well that
+    it must be a loop. It counts UTF-8 bytes. The letters of Hindi, Thai and other
+    alphabets from U+0900 to U+1FFF have three bytes there, of which two hardly
+    change, so normal sentences look like loops. Count one byte for each letter."""
+    if not any("\u0900" <= letter <= "\u1fff" for letter in text):
+        return original(text)
+    numbers = {}
+    letters = bytes(numbers.setdefault(letter, len(numbers)) & 255 for letter in text)
+    return min(original(text), len(letters) / len(zlib.compress(letters)))
+
+
+mlx_whisper.decoding.compression_ratio = compression_ratio
 
 SAMPLE_RATE = 16000
 SILENCE_PEAK = 32
