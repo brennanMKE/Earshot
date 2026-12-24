@@ -41,6 +41,9 @@ should use, such as `https://name.example/earshot`. Everyone on the local
 network can read that name. Set it to `off` to announce nothing. See
 [Discovery](CONTRACT.md#discovery).
 
+To list the servers that announce themselves, run `scripts/discover.py` on a Mac
+on the same network. Add `--json` for JSON.
+
 Set `EARSHOT_QUEUE` or pass `--queue` to change the default of four waiting
 requests. A queue limit of zero allows one active request and no waiting.
 Earshot writes JSON request logs to stderr with status, error code, and
