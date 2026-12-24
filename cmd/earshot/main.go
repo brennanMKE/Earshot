@@ -90,7 +90,10 @@ func serve(args []string) error {
 	}
 	config := earshot.Config{
 		Version: version, MaxBytes: size, MaxSeconds: duration, NoAuth: *noAuth,
-		Queue: queue, Logger: logger,
+		Queue: queue, Logger: logger, Commit: buildCommit(), Features: featureTranscription | featureEndOfTurn,
+	}
+	if *fake {
+		config.Features &^= featureTranscription
 	}
 	if !config.NoAuth {
 		tokens, err := openTokens(*tokensPath)
@@ -136,11 +139,7 @@ func serve(args []string) error {
 		logger.Info("advertising", "service", serviceType, "port", announcement.port)
 		// serveHTTP can also end by itself, so this has its own end.
 		advertising, end := context.WithCancel(ctx)
-		features := uint64(featureTranscription | featureEndOfTurn)
-		if *fake {
-			features &^= featureTranscription
-		}
-		wait := advertise(advertising, dnsSD, announcement.arguments(config.NoAuth, features, buildCommit()))
+		wait := advertise(advertising, dnsSD, announcement.arguments(config.NoAuth, config.Features, config.Commit))
 		defer wait()
 		defer end()
 	}

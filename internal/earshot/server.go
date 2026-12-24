@@ -67,6 +67,8 @@ type EngineInfo struct {
 
 type Config struct {
 	Version    string
+	Commit     string // of the build; empty if not known
+	Features   uint64 // what this server has now, as in CONTRACT.md
 	MaxBytes   int64
 	MaxSeconds int
 	Tokens     func() [][sha256.Size]byte // the hashes that count now
@@ -97,12 +99,15 @@ func NewHandler(config Config, engine Engine) http.Handler {
 		running, depth := queue.state()
 		writeJSON(w, http.StatusOK, struct {
 			EngineInfo
-			MaxBytes   int64 `json:"max_bytes"`
-			MaxSeconds int   `json:"max_seconds"`
-			Running    bool  `json:"running"`
-			QueueDepth int   `json:"queue_depth"`
-			QueueLimit int   `json:"queue_limit"`
-		}{info, config.MaxBytes, config.MaxSeconds, running, depth, config.Queue})
+			MaxBytes   int64  `json:"max_bytes"`
+			MaxSeconds int    `json:"max_seconds"`
+			Running    bool   `json:"running"`
+			QueueDepth int    `json:"queue_depth"`
+			QueueLimit int    `json:"queue_limit"`
+			Version    string `json:"version"`
+			Commit     string `json:"commit,omitempty"`
+			Features   uint64 `json:"features"`
+		}{info, config.MaxBytes, config.MaxSeconds, running, depth, config.Queue, config.Version, config.Commit, config.Features})
 	})
 	mux.HandleFunc("GET /stats", func(w http.ResponseWriter, r *http.Request) {
 		if !config.checkAuth(w, r) {

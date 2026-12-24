@@ -68,6 +68,11 @@ the configured audio limits `max_bytes` and `max_seconds`. `running` indicates
 whether the active slot is occupied. `queue_depth` and `queue_limit` count
 waiting requests and exclude the active slot.
 
+`version`, `commit` and `features` have the same meaning as in
+[Discovery](#discovery). Use them for a server that a client did not discover,
+such as one on another network. `commit` is absent if the build did not record
+it. Earshot 0.1.0 and older send none of the three: treat that as unknown.
+
 ### GET /stats
 
 Requires bearer auth. Returns JSON counters for completed `POST /v1/transcribe`

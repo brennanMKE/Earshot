@@ -21,7 +21,7 @@ func TestQueueAndOperations(t *testing.T) {
 	defer cancel()
 	handler := NewHandler(Config{
 		Info:     EngineInfo{Model: "test-model", Engine: "test-engine", Languages: []string{"en", "ko", "yue"}},
-		MaxBytes: 1024, MaxSeconds: 20, Queue: 2,
+		MaxBytes: 1024, MaxSeconds: 20, Queue: 2, Version: "1.2", Commit: "0123456789ab", Features: 3,
 		Tokens: accept("secret-token"),
 		Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
 	}, engineFunc(func(ctx context.Context, input Input) (Result, error) {
@@ -44,6 +44,7 @@ func TestQueueAndOperations(t *testing.T) {
 	for _, expected := range []string{
 		`"model":"test-model"`, `"engine":"test-engine"`, `"languages":["en","ko"]`,
 		`"max_bytes":1024`, `"max_seconds":20`, `"running":false`, `"queue_limit":2`,
+		`"version":"1.2"`, `"commit":"0123456789ab"`, `"features":3`,
 	} {
 		if !strings.Contains(idle.Body.String(), expected) {
 			t.Fatalf("info missing %s: %s", expected, idle.Body)
