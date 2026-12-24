@@ -18,6 +18,16 @@ NO_SPEECH_THRESHOLD = 0.6
 model = sys.argv[1]
 engine = "mlx-whisper " + version("mlx-whisper")
 ModelHolder.get_model(model, mx.float16)
+if "warm" in sys.argv[2:]:
+    # The first inference is slower than the next ones. Do it before anyone waits.
+    # Noise, because silence would be a special case for the model.
+    mlx_whisper.transcribe(
+        np.random.default_rng(0).normal(0, 0.05, SAMPLE_RATE).astype(np.float32),
+        path_or_hf_repo=model,
+        temperature=0.0,  # one attempt only
+        sample_len=8,
+        verbose=None,
+    )
 print(json.dumps({"ready": True, "engine": engine, "languages": sorted(LANGUAGES)}), flush=True)
 
 incoming = sys.stdin.buffer

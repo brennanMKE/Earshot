@@ -61,7 +61,7 @@ func Open(ctx context.Context, ffmpeg, python, model, dir string) (*Engine, erro
 		ffmpeg: ffmpeg, python: python, model: model, dir: dir,
 		slot: make(chan struct{}, 1),
 	}
-	if err := engine.start(ctx); err != nil {
+	if err := engine.start(ctx, "warm"); err != nil {
 		return nil, err
 	}
 	engine.info = engine.worker.info
@@ -72,8 +72,10 @@ func (e *Engine) Info() earshot.EngineInfo {
 	return e.info
 }
 
-func (e *Engine) start(ctx context.Context) error {
-	cmd := exec.Command(e.python, "-u", "-c", workerSource, e.dir)
+// start runs a worker. The option "warm" makes it run once before it is ready.
+// A restart leaves that out, because a request is already waiting for it.
+func (e *Engine) start(ctx context.Context, options ...string) error {
+	cmd := exec.Command(e.python, append([]string{"-u", "-c", workerSource, e.dir}, options...)...)
 	// Terminal interrupts should reach the server without stopping active inference.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	input, err := cmd.StdinPipe()
