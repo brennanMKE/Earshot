@@ -15,7 +15,7 @@ on an M4 Pro on 2026-12-24.
 | es | Spanish | 8 of 8 | 0.3% |
 | fa | Persian | 8 of 8 | 7.1% |
 | fr | French | 8 of 8 | 6.3% |
-| hi | Hindi | 7 of 8 | 9.8% |
+| hi | Hindi | 7 of 8 | 10.0% |
 | it | Italian | 8 of 8 | 0.6% |
 | ko | Korean | 8 of 8 | 4.6% |
 | pt | Portuguese | 8 of 8 | 2.3% |
@@ -28,7 +28,8 @@ on an M4 Pro on 2026-12-24.
 - One Hindi clip was detected as Urdu. The two sound alike and are written
   differently, so give `language` when you know it. The count for that clip is
   with the language given.
-- A clip of 9 to 15 seconds took about 1.1 s, but Hindi took 3.4 s.
+- A clip of 9 to 15 seconds took about 1.1 s. Hindi was measured again
+  after a fix, and takes 0.7 to 1.7 s.
 - The clips are clear speech of one person. Noise, short answers and phone
   microphones were not tested.
 
