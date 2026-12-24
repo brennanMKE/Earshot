@@ -6,9 +6,11 @@ usage() {
     cat <<'HELP'
 Usage: deploy/install.sh [--binary PATH] [--tokens-file PATH]
                          [--python PATH] [--ffmpeg PATH] [--model-dir PATH]
+                         [--advertise auto|off|URL]
 
 Without --binary, build from the Earshot source tree with Go.
 An existing installed token file is reused when --tokens-file is omitted.
+So is the installed --advertise value: what to announce on the local network.
 HELP
 }
 
@@ -32,11 +34,12 @@ source_tokens="$tokens"
 python=${EARSHOT_PYTHON:-"$app/.venv/bin/python"}
 ffmpeg=${EARSHOT_FFMPEG:-ffmpeg}
 model_dir=${EARSHOT_MODEL_DIR:-"$HOME/.cache/earshot/models"}
+advertise=${EARSHOT_ADVERTISE:-$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:EARSHOT_ADVERTISE' "$plist" 2>/dev/null || true)}
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --help|-h) usage; exit 0 ;;
-        --binary|--tokens-file|--python|--ffmpeg|--model-dir)
+        --binary|--tokens-file|--python|--ffmpeg|--model-dir|--advertise)
             [[ $# -ge 2 && -n "$2" ]] || fail "$1 requires a value"
             case "$1" in
                 --binary) source_binary=$2 ;;
@@ -44,6 +47,7 @@ while [[ $# -gt 0 ]]; do
                 --python) python=$2 ;;
                 --ffmpeg) ffmpeg=$2 ;;
                 --model-dir) model_dir=$2 ;;
+                --advertise) advertise=$2 ;;
             esac
             shift 2 ;;
         *) fail "unknown option $1" ;;
@@ -129,6 +133,10 @@ cp "$here/$label.plist" "$plist_stage"
 /usr/bin/plutil -replace WorkingDirectory -string "$app" "$plist_stage"
 /usr/bin/plutil -replace StandardOutPath -string "$logs/stdout.log" "$plist_stage"
 /usr/bin/plutil -replace StandardErrorPath -string "$logs/stderr.log" "$plist_stage"
+if [[ -n "$advertise" ]]; then
+    /usr/bin/plutil -replace EnvironmentVariables -json '{}' "$plist_stage"
+    /usr/bin/plutil -replace EnvironmentVariables.EARSHOT_ADVERTISE -string "$advertise" "$plist_stage"
+fi
 /usr/bin/plutil -lint "$plist_stage" >/dev/null
 
 if launchctl print "$service" >/dev/null 2>&1; then

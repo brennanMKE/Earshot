@@ -54,6 +54,20 @@ launchctl print "gui/$(id -u)/local.earshot.server"
 curl --fail-with-body http://127.0.0.1:8090/healthz
 ```
 
+## Announce it on the local network
+
+An installed server listens on a loopback address, so it announces nothing until
+it has the address that clients should use. Pass the base URL of the proxy:
+
+```sh
+./deploy/install.sh --advertise https://name.example/earshot
+```
+
+Later installs keep that value. Pass `--advertise off` to stop. Everyone on the
+local network can read the name in the URL, also if only some of them can reach
+it. macOS may ask for permission to use the local network. See
+[Discovery](../CONTRACT.md#discovery) for what is announced.
+
 ## Add the reverse-proxy route
 
 Add this object to the existing PhotonHTTP configuration's `proxy` array.
