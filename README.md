@@ -20,7 +20,9 @@ go run ./cmd/earshot serve --insecure-no-auth
 
 Open `http://127.0.0.1:8090/ui/` to choose an audio clip or record with your
 microphone, then select **Transcribe**. Choose **Korean** to transcribe Korean
-speech in Hangul. The last command runs the local demo without a token on the
+speech in Hangul. Or select **Start listening** and talk: each turn appears when
+you finish. To add that to your own app, see [Hands-free turns](docs/hands-free.md).
+The last command runs the local demo without a token on the
 default loopback address. Add `--fake-engine` to try the UI with a fixed
 transcript.
 For authenticated use, set `EARSHOT_TOKENS_FILE` and omit
@@ -45,8 +47,9 @@ node --test 'internal/earshot/uitest/*.test.mjs'
 EARSHOT_INTEGRATION=1 go test -count=1 ./internal/mlx
 ```
 
-To check live listening in a real browser, start a server without a token and run
-`node scripts/check-ui.mjs <chromium> http://127.0.0.1:8090 testdata/en.wav`. It
+To check live listening in a real browser, start a server and run
+`node scripts/check-ui.mjs <chromium> http://127.0.0.1:8090 testdata/en.wav`,
+with `EARSHOT_TOKEN` set if it needs one. It
 uses a clip as the microphone and causes no permission prompts.
 
 The integration suite uses the configured Python interpreter, cached model,

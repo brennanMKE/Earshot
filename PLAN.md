@@ -30,7 +30,9 @@ provides the HTTP contract below.
 
 ## Non-goals (for now)
 
-- Streaming or live transcription. Clips are whole files.
+- Streaming to the server. Clips are whole files. For live speech, the browser
+  splits the sound at pauses and sends each piece as a clip; see
+  [Hands-free turns](docs/hands-free.md).
 - Text-to-speech.
 - Translation. Clients can translate the transcript themselves.
 - Diarization (who is speaking).
