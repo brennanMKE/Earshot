@@ -285,6 +285,9 @@ func TestSetupInstallsRepeatsAndRemoves(t *testing.T) {
 	if files := f.files(); len(files) != 0 {
 		t.Fatalf("after remove with all: %v", files)
 	}
+	if _, err := os.Stat(filepath.Join(f.home, ".cache", "earshot")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("an empty folder for the model remains")
+	}
 }
 
 // old installs version 0.1.0 like deploy/install.sh, with settings of its own.

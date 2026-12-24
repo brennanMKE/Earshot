@@ -795,7 +795,7 @@ func (s *installer) remove(ctx context.Context, model, tokens bool) error {
 	}
 	os.Remove(s.app("setup.lock"))
 	// These stay if something else is in them.
-	for _, dir := range []string{modelDir, filepath.Dir(modelDir), s.logs(), s.app()} {
+	for _, dir := range []string{modelDir, filepath.Dir(modelDir), filepath.Join(s.home, ".cache", "earshot"), s.logs(), s.app()} {
 		os.Remove(dir)
 	}
 	s.report.done("", "")
