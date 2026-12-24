@@ -1,0 +1,30 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ["1.22", "stable"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false # there are no dependencies
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: test -z "$(gofmt -l cmd internal)"
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: node --test 'internal/earshot/uitest/*.test.mjs'
+      - run: bash -n deploy/install.sh
+      - run: python3 -m py_compile scripts/discover.py internal/mlx/worker.py
