@@ -122,7 +122,7 @@ trap 'exit 143' TERM
 if [[ -n "$source_binary" ]]; then
     install -m 0755 "$source_binary" "$stage/earshot"
 else
-    (cd "$here/.." && CGO_ENABLED=0 go build -trimpath -o "$stage/earshot" ./cmd/earshot)
+    (cd "$here/.." && CGO_ENABLED=0 go build -trimpath -ldflags='-B gobuildid' -o "$stage/earshot" ./cmd/earshot)
 fi
 "$stage/earshot" fetch-model --model-dir "$model_dir" >/dev/null
 install -m 0600 "$source_tokens" "$stage/tokens"
