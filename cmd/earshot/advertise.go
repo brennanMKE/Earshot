@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os/exec"
 	"regexp"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"syscall"
@@ -17,6 +18,14 @@ import (
 const (
 	dnsSD       = "/usr/bin/dns-sd"
 	serviceType = "_earshot._tcp"
+	repository  = "https://github.com/brennanMKE/Earshot"
+)
+
+// Features this server has now, as bits of one number. Clients rely on the values:
+// add new ones at the end, and never reuse one.
+const (
+	featureTranscription = 1 << iota // real transcription, not the development stub
+	featureEndOfTurn                 // the page and modules that detect the end of a turn
 )
 
 var (
@@ -80,7 +89,7 @@ func automatic(address net.Addr) *advertisement {
 	return &advertisement{scheme: "http", port: tcp.Port, path: "/"}
 }
 
-func (a advertisement) arguments(noAuth bool) []string {
+func (a advertisement) arguments(noAuth bool, features uint64, commit string) []string {
 	auth := "bearer"
 	if noAuth {
 		auth = "none"
@@ -91,7 +100,36 @@ func (a advertisement) arguments(noAuth bool) []string {
 	if a.host != "" {
 		arguments = append(arguments, "host="+a.host)
 	}
-	return append(arguments, "api=1", "version="+version, "auth="+auth)
+	arguments = append(arguments, "api=1", "auth="+auth, "features="+strconv.FormatUint(features, 10),
+		"name=Earshot", "version="+version)
+	if commit != "" {
+		arguments = append(arguments, "commit="+commit)
+	}
+	return append(arguments, "repo="+repository)
+}
+
+// buildCommit is the commit that Go recorded in this binary, or empty if it did not.
+func buildCommit() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return ""
+	}
+	return commitFrom(info.Settings)
+}
+
+func commitFrom(settings []debug.BuildSetting) string {
+	values := map[string]string{}
+	for _, setting := range settings {
+		values[setting.Key] = setting.Value
+	}
+	commit := values["vcs.revision"]
+	if len(commit) > 12 {
+		commit = commit[:12]
+	}
+	if commit != "" && values["vcs.modified"] == "true" {
+		commit += "-dirty"
+	}
+	return commit
 }
 
 // keeper runs dns-sd until its standard input closes. That happens however the server

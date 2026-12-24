@@ -109,8 +109,22 @@ has the port to connect to. The TXT record has these keys:
 | `path` | `/`, or a prefix such as `/earshot` without a trailing slash: letters, digits, `.`, `_`, `~` and `-` between slashes, at most 200 bytes. |
 | `host` | Optional DNS name or IPv4 address. Use it in place of the SRV target, for example because the certificate names it. |
 | `api` | `1`, for the `/v1` endpoints above. |
-| `version` | The server's version, as in `GET /healthz`. |
 | `auth` | `bearer` or `none`. |
+| `features` | The features this server has now: a decimal number, the sum of the values below. |
+| `name` | `Earshot`. |
+| `version` | The server's version, as in `GET /healthz`. |
+| `commit` | The first 12 digits of the commit it was built from, with `-dirty` after them if there were other changes. Absent if the build did not record it. |
+| `repo` | `https://github.com/brennanMKE/Earshot` |
+
+| Feature | Meaning |
+| --- | --- |
+| 1 | Transcription. Off with `--fake-engine`. |
+| 2 | End-of-turn detection, in the page and its modules. |
+
+Two servers of the same version can have different features, so check the
+number and not the version. Ignore values you do not know. Without `features`,
+what the server has is unknown. `name`, `version`, `commit` and `repo` are only
+for people to read.
 
 The base URL is `scheme://host:port` followed by `path`, with the SRV target if
 there is no `host`. Ignore keys you do not know, and skip a service whose

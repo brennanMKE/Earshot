@@ -137,7 +137,11 @@ func serve(args []string) error {
 		logger.Info("advertising", "service", serviceType, "port", announcement.port)
 		// serveHTTP can also end by itself, so this has its own end.
 		advertising, end := context.WithCancel(ctx)
-		wait := advertise(advertising, dnsSD, announcement.arguments(config.NoAuth))
+		features := uint64(featureTranscription | featureEndOfTurn)
+		if *fake {
+			features &^= featureTranscription
+		}
+		wait := advertise(advertising, dnsSD, announcement.arguments(config.NoAuth, features, buildCommit()))
 		defer wait()
 		defer end()
 	}

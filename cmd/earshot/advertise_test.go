@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"syscall"
@@ -53,15 +54,30 @@ func TestAutomatic(t *testing.T) {
 }
 
 func TestArguments(t *testing.T) {
-	got := advertisement{"https", "name.example", 443, "/earshot"}.arguments(false)
+	got := advertisement{"https", "name.example", 443, "/earshot"}.arguments(false, featureTranscription|featureEndOfTurn, "0123456789ab")
 	want := []string{"-R", "", "_earshot._tcp", "local", "443", "txtvers=1", "scheme=https", "path=/earshot",
-		"host=name.example", "api=1", "version=" + version, "auth=bearer"}
+		"host=name.example", "api=1", "auth=bearer", "features=3", "name=Earshot", "version=" + version,
+		"commit=0123456789ab", "repo=https://github.com/brennanMKE/Earshot"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%q", got)
 	}
-	got = advertisement{scheme: "http", port: 8090, path: "/"}.arguments(true)
-	if text := strings.Join(got, " "); strings.Contains(text, "host=") || !strings.HasSuffix(text, "auth=none") {
+	got = advertisement{scheme: "http", port: 8090, path: "/"}.arguments(true, featureEndOfTurn, "")
+	if text := strings.Join(got, " "); strings.Contains(text, "host=") || strings.Contains(text, "commit=") ||
+		!strings.Contains(text, " auth=none features=2 ") {
 		t.Errorf("%q", got)
+	}
+}
+
+func TestCommitFrom(t *testing.T) {
+	revision := debug.BuildSetting{Key: "vcs.revision", Value: "0123456789abcdef0123456789abcdef01234567"}
+	for want, settings := range map[string][]debug.BuildSetting{
+		"":                   {{Key: "vcs.modified", Value: "true"}},
+		"0123456789ab":       {revision, {Key: "vcs.modified", Value: "false"}},
+		"0123456789ab-dirty": {revision, {Key: "vcs.modified", Value: "true"}},
+	} {
+		if got := commitFrom(settings); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
 	}
 }
 
