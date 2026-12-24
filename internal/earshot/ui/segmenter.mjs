@@ -42,13 +42,12 @@ export class Segmenter {
     this.speech = 0; // seconds of loud sound in this segment
     this.quiet = 0; // seconds since then
     this.started = false; // onSpeechStart was called for this segment
-    this.sinceSpeech = Infinity; // seconds of quiet since the last speech ended
   }
 
   get speaking() { return this.started; }
 
-  // Seconds of quiet since someone last spoke; Infinity if nobody has.
-  get silence() { return this.started ? this.quiet : this.sinceSpeech; }
+  // Whether there is a sound that is speech, or may turn out to be.
+  get sounding() { return this.started || this.speech > 0; }
 
   push(block) {
     for (let at = 0; at < block.length;) {
@@ -101,10 +100,8 @@ export class Segmenter {
     }
     if (this.run >= this.sudden - 1e-9) {
       this.quiet = 0;
-      if (this.started) this.sinceSpeech = 0;
     } else {
       this.quiet += seconds;
-      this.sinceSpeech += seconds;
     }
     if (this.started) {
       if (this.quiet >= this.pause - 1e-9) {

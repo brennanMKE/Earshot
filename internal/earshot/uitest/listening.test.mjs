@@ -108,3 +108,16 @@ test("pieces stay within the server's limits", async () => {
   r.live.stop(); await settle();
   assert.ok(r.lengths.length >= 3 && r.lengths.every((n) => n <= 3.1), String(r.lengths));
 });
+
+test("without end-of-turn detection all speech until stop is one turn", async () => {
+  const r = session(["One.", "Two.", "Three."], {automatic: false});
+  await r.live.start();
+  await r.hear([1, 0.1], [5, 0], [1, 0.1], [5, 0]);
+  assert.deepEqual([r.turns, r.live.state, r.live.text], [[], "waiting", "One. Two."]);
+  r.live.stop(); await settle();
+  assert.deepEqual([r.turns, r.live.state], [["One. Two."], "off"]);
+  await r.live.start();
+  r.live.set({automatic: true, wait: 0}); // also while listening
+  await r.hear([1, 0.1], [0.7, 0]);
+  assert.deepEqual(r.turns, ["One. Two.", "Three."]);
+});

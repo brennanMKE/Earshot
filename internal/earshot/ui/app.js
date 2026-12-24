@@ -44,6 +44,8 @@ const liveState = document.querySelector("#live-state");
 const liveProblem = document.querySelector("#live-problem");
 const turns = document.querySelector("#turns");
 const partial = document.querySelector("#partial");
+const automatic = document.querySelector("#automatic");
+const wait = document.querySelector("#wait");
 const states = {
   off: "", starting: "Allow microphone access to start listening.", listening: "Listening.", hearing: "Hearing speech…",
   transcribing: "Transcribing…", waiting: "Waiting in case there is more…", failed: "Speech is waiting to be transcribed.",
@@ -82,15 +84,42 @@ const live = new Listening({endpoint, maxBytes, maxSeconds, onChange: updateCont
     liveProblem.textContent = full ? "Too much speech is waiting for Earshot. What you say now is lost." : "";
   }});
 
+// The browser may refuse to keep settings. Then they last as long as the page.
+function loadSettings() {
+  try {
+    automatic.checked = localStorage.getItem("earshot.automatic") !== "false";
+    const saved = localStorage.getItem("earshot.wait");
+    if ([...wait.options].some(({value}) => value === saved)) wait.value = saved;
+  } catch { /* the defaults */ }
+}
+
+function applySettings() {
+  live.set({automatic: automatic.checked, wait: Number(wait.value)});
+  wait.disabled = !automatic.checked;
+  document.querySelector("#manual-help").hidden = automatic.checked;
+  updateListening();
+}
+
+for (const control of [automatic, wait]) {
+  control.addEventListener("change", () => {
+    try {
+      localStorage.setItem("earshot.automatic", automatic.checked);
+      localStorage.setItem("earshot.wait", wait.value);
+    } catch { /* see above */ }
+    applySettings();
+  });
+}
+
 function updateListening() {
   const {state, failure} = live;
   listen.textContent = live.open ? "Stop listening" : "Start listening";
   // After a stop, the last speech may still need a moment.
   listen.disabled = uploading || awaitingMic || Boolean(active) || (state !== "off" && !live.open);
-  done.hidden = !["hearing", "transcribing", "waiting"].includes(state) || !live.open;
+  done.hidden = !automatic.checked || !["hearing", "transcribing", "waiting"].includes(state) || !live.open;
   discard.hidden = !["hearing", "transcribing", "waiting", "failed"].includes(state);
   retry.hidden = !failure;
-  if (liveState.textContent !== states[state]) liveState.textContent = states[state];
+  const says = state === "waiting" && !automatic.checked ? "Listening. Select Stop listening when you are done." : states[state];
+  if (liveState.textContent !== says) liveState.textContent = says;
   if (failure) {
     liveProblem.textContent = problems[failure.code] ?? "Transcription failed. Try again, or discard this speech.";
     liveProblem.dataset.failure = "";
@@ -117,6 +146,8 @@ discard.addEventListener("click", () => live.discard());
 retry.addEventListener("click", () => {
   if (!token || token.disabled || token.reportValidity()) live.retry(token?.value.trim());
 });
+loadSettings();
+applySettings();
 listen.hidden = !supported();
 if (!supported()) {
   document.querySelector("#live-help").textContent = window.isSecureContext ?

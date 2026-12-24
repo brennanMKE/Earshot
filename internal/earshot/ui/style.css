@@ -65,6 +65,7 @@ button:disabled { opacity: .65; cursor: default; }
 #status, section { margin-top: 1rem; }
 [data-error] { color: #952c28; }
 textarea { margin: .75rem 0 0; resize: vertical; }
+.check { display: flex; align-items: center; gap: .5rem; margin: .75rem 0; }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 #turns { margin: .75rem 0 0; padding-inline-start: 1.5rem; }
 #turns li { margin-top: .35rem; overflow-wrap: anywhere; }

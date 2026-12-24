@@ -9,9 +9,10 @@ export class Listening {
   // onTurn(text, turn) gives each finished turn. onLost() says that the
   // microphone ended by itself; speech from before that is still transcribed.
   // onFull(full) says whether too much audio waits, so that more is lost.
-  constructor({endpoint, maxBytes, maxSeconds, onChange = () => {}, onTurn = () => {}, onLost = () => {}, onFull = () => {},
+  // automatic and wait are the turn controller's.
+  constructor({endpoint, maxBytes, maxSeconds, automatic = true, wait = 0.25, onChange = () => {}, onTurn = () => {}, onLost = () => {}, onFull = () => {},
     capture = startCapture, connect = transcriber}) {
-    Object.assign(this, {endpoint, maxBytes, maxSeconds, onChange, onTurn, onLost, onFull, capture, connect});
+    Object.assign(this, {endpoint, maxBytes, maxSeconds, automatic, wait, onChange, onTurn, onLost, onFull, capture, connect});
     this.#clear();
   }
 
@@ -24,6 +25,12 @@ export class Listening {
     if (this.controller.segmenter.speaking) return "hearing";
     if (this.controller.transcribing) return "transcribing";
     return this.controller.open ? "waiting" : "listening";
+  }
+
+  // Changes when a turn ends, also while listening.
+  set({automatic, wait}) {
+    Object.assign(this, {automatic, wait});
+    if (this.controller) Object.assign(this.controller, {automatic, wait});
   }
 
   get text() { return this.controller?.text ?? ""; }
@@ -56,7 +63,7 @@ export class Listening {
     this.send = this.connect(this.connection);
     // No piece may be larger than the server takes. A form needs some space too.
     const longest = Math.min(30, this.maxSeconds - 1, (this.maxBytes - 2048) / 2 / sampleRate);
-    this.controller = new TurnController({sampleRate, segmenter: {longest},
+    this.controller = new TurnController({sampleRate, automatic: this.automatic, wait: this.wait, segmenter: {longest},
       transcribe: (segment, options) => this.send(segment, options),
       onPartial: () => this.#changed(),
       onEmpty: () => this.#changed(),

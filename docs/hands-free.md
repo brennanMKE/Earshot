@@ -117,14 +117,19 @@ If `incomplete` is true, part of the speech was lost: don't act on that text.
 
 ## When a turn is over
 
-A pause of 0.6 s ends a piece of speech, which is transcribed at once. The turn
-is over after 1.2 s of quiet if the text looks finished, and after 2.5 s if it
-does not, such as after "and" or without a period. To change that:
+A pause of 0.6 s ends a piece of speech, which is transcribed at once. When its
+text is back, the person has another 0.25 s to go on. If they begin to speak, that
+belongs to the same turn. If not, the turn is over. So the time from the last word
+to the turn is 0.6 s, the transcription and 0.25 s.
+
+Offer `automatic` and `wait` as settings in your app. Both are also properties of
+the controller that you can change while it listens. With `automatic` off, a person
+taps to start and taps to stop: call `finish()` then.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `short`, `long` | 1.2, 2.5 | the two waits, in seconds |
-| `finished(text)` | `looksFinished` | says whether a text looks finished; may return a promise |
+| `automatic` | true | whether a pause ends a turn; if not, only `finish()` does |
+| `wait` | 0.25 | seconds to go on speaking after the text is back |
 | `longest` | 600 | seconds after which a turn ends in any case |
 | `segmenter.pause` | 0.6 | quiet that ends a piece |
 | `segmenter.longest` | 30 | seconds after which a piece is cut; keep it below the server's limit |

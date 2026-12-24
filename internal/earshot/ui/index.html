@@ -36,6 +36,17 @@
     <section id="live">
       <h2>Hands-free</h2>
       <p id="live-help">Talk, and each turn appears when you finish. It uses the language above.</p>
+      <label class="check"><input id="automatic" type="checkbox" checked> End-of-turn detection</label>
+      <p id="manual-help" hidden>Off: all you say between Start listening and Stop listening is one turn.</p>
+      <label for="wait">Time to add more after the text is back</label>
+      <select id="wait">
+        <option value="0">None</option>
+        <option value="0.25" selected>¼ second</option>
+        <option value="0.5">½ second</option>
+        <option value="1">1 second</option>
+        <option value="2">2 seconds</option>
+        <option value="3">3 seconds</option>
+      </select>
       <div class="buttons">
         <button id="listen" type="button" hidden>Start listening</button>
         <button id="done" class="secondary" type="button" hidden>Done</button>

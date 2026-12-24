@@ -3,23 +3,8 @@
 import {TranscriptionQueue} from "./queue.mjs";
 import {Segmenter} from "./segmenter.mjs";
 
-// Words at the end that usually have something after them. Words that often end
-// a sentence, such as "on" or "that", are left out.
-const more = new Set(["and", "or", "but", "because", "with", "the", "a", "an", "to", "of", "for", "if",
-  "um", "uh", "er", "hmm", "그리고", "그런데", "근데", "그래서", "하지만", "그러면", "또", "음", "어", "그", "저", "저기"]);
-// Korean verb endings that join a sentence to the next one.
-const joining = /(는데|은데|인데|한데|하고|해서|면서|지만|니까|려고|거나)$/;
-
-// Whether a text looks complete. It is only a hint, because speech recognition
-// often adds a period to half a sentence.
-export function looksFinished(text) {
-  text = text.trim();
-  if (/[?!？！]["'”’)]*$/.test(text)) return true;
-  if (/(,|…|\.\.\.|-|–|—|:)$/.test(text)) return false;
-  const last = text.normalize("NFC").toLowerCase().match(/([\p{L}\p{M}'’]+)[^\p{L}\p{M}]*$/u)?.[1];
-  if (last && (more.has(last) || joining.test(last))) return false;
-  return /[.。]["'”’)]*$/.test(text);
-}
+// How long a sound may take to prove that it is speech, in seconds.
+const doubt = 0.5;
 
 export class TurnController {
   // The callbacks:
@@ -33,10 +18,12 @@ export class TurnController {
   //   onEmpty()             a turn without words
   //   onError(error)        a piece failed; everything waits for retry() or cancel()
   //   onFull(full)          too much audio waits, and more is lost
-  // finished(text) says whether a text looks complete, and may give a promise.
-  constructor({sampleRate, transcribe, finished = looksFinished, short = 1.2, long = 2.5, longest = 600, segmenter = {}, queue = {},
+  // Once everything is transcribed, a turn ends unless someone speaks again
+  // within wait seconds. If automatic is false, only finish() ends it. Both can
+  // be changed at any time.
+  constructor({sampleRate, transcribe, automatic = true, wait = 0.25, longest = 600, segmenter = {}, queue = {},
     onSpeechStart = () => {}, onSpeechEnd = () => {}, onPartial = () => {}, onTurn = () => {}, onEmpty = () => {}, onError = () => {}, onFull = () => {}}) {
-    Object.assign(this, {finished, short, long, longest, onSpeechStart, onSpeechEnd, onPartial, onTurn, onEmpty, onError, onFull});
+    Object.assign(this, {automatic, wait, longest, onSpeechStart, onSpeechEnd, onPartial, onTurn, onEmpty, onError, onFull});
     this.queue = new TranscriptionQueue({...queue, transcribe, onFull: (full) => this.onFull(full), onError: (e) => this.onError(e),
       onText: (text, segment) => this.#text(text, segment)});
     this.segmenter = new Segmenter(sampleRate, {...segmenter,
@@ -105,7 +92,6 @@ export class TurnController {
   #segment(segment) {
     const turn = this.turn ??= newTurn(segment.start);
     turn.end = segment.end;
-    turn.wait = turn.question = null;
     turn.pieces++;
     segment.turn = turn;
     if (this.queue.add(segment)) {
@@ -128,6 +114,7 @@ export class TurnController {
 
   #text(text, {turn}) {
     turn.waiting--;
+    turn.known = this.#now;
     if (text) {
       turn.texts.push(text);
       this.onPartial(textOf(turn));
@@ -135,15 +122,19 @@ export class TurnController {
     this.#check(turn);
   }
 
-  // Ends the turn if everything is known and it has been quiet for long enough.
+  get #now() { return this.segmenter.time / this.segmenter.sampleRate; }
+
+  // Ends the turn if everything is known and nobody has gone on speaking.
   #check(turn) {
     if (!turn || turn.waiting) return;
     const closed = this.closed.includes(turn);
     if (!closed && (turn !== this.turn || this.segmenter.speaking)) return; // forgotten, or not over
     const text = textOf(turn);
     if (text && !closed) {
-      if (turn.wait === null) return this.#ask(turn);
-      if (this.segmenter.silence < turn.wait - 1e-9) return;
+      if (!this.automatic) return;
+      const over = this.#now - turn.known - this.wait + 1e-9;
+      // A sound that has just begun may be speech.
+      if (over < 0 || (this.segmenter.sounding && over < doubt)) return;
     }
     if (closed) this.closed.splice(this.closed.indexOf(turn), 1);
     else this.turn = null;
@@ -152,23 +143,9 @@ export class TurnController {
     if (!turn.incomplete && !this.segmenter.speaking) this.onSpeechEnd("noise");
     this.onEmpty();
   }
-
-  async #ask(turn) {
-    if (turn.question) return;
-    const mine = turn.question = {};
-    let done = false;
-    try {
-      const answer = this.finished(textOf(turn));
-      done = answer instanceof Promise ? await answer : answer;
-    } catch { /* then it waits for longer */ }
-    if (turn.question !== mine) return; // there is more now
-    turn.wait = done ? this.short : this.long;
-    this.#check(turn);
-  }
 }
 
-// pieces counts its segments, and waiting those without a text so far. wait is
-// how many seconds of quiet end the turn, once that is known, and question
-// stands for asking finished().
-const newTurn = (at) => ({start: at, end: at, texts: [], pieces: 0, waiting: 0, incomplete: false, wait: null, question: null});
+// pieces counts its segments, and waiting those without a text so far. known is
+// when the last text came, in seconds of sound.
+const newTurn = (at) => ({start: at, end: at, texts: [], pieces: 0, waiting: 0, incomplete: false, known: 0});
 const textOf = (turn) => turn?.texts.join(" ") ?? "";

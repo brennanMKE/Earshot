@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {looksFinished, TurnController} from "../ui/controller.mjs";
+import {TurnController} from "../ui/controller.mjs";
 import {TranscriptionQueue} from "../ui/queue.mjs";
 import {Segmenter} from "../ui/segmenter.mjs";
 
@@ -157,26 +157,54 @@ function controller(texts, options = {}) {
 
 test("one sentence and silence are one turn", async () => {
   const r = controller(["Run the tests."]);
-  await r.hear([1, 0], [1, 0.1], [1.1, 0]);
+  await r.hear([1, 0], [1, 0.1], [0.8, 0]); // 0.6 s end the piece, and its text comes at once
   assert.deepEqual([r.turns, r.partial], [[], ["Run the tests."]]);
-  await r.hear([0.2, 0]);
+  await r.hear([0.1, 0]);
   assert.deepEqual([r.turns, r.events, r.turn.open], [["Run the tests."], ["start", "pause", "turn"], false]);
   await r.hear([5, 0]);
   assert.equal(r.turns.length, 1);
 });
 
 test("a pause to think is part of the turn", async () => {
-  const r = controller(["Take the first file and", "delete it."]);
-  await r.hear([1, 0.1], [2, 0], [1, 0.1], [2, 0]);
+  const r = controller(["Take the first file and", "delete it."], {wait: 1.5});
+  await r.hear([1, 0.1], [2, 0], [1, 0.1], [2.2, 0]);
   assert.deepEqual([r.turns, r.partial], [["Take the first file and delete it."], ["Take the first file and", "Take the first file and delete it."]]);
 });
 
-test("unfinished text waits longer", async () => {
-  const r = controller(["Take the first file and"]);
-  await r.hear([1, 0.1], [2.4, 0]);
-  assert.equal(r.turns.length, 0);
+test("speech that begins in the last moment is part of the turn, and a click is not", async () => {
+  const r = controller(["One,", "two."]);
+  await r.hear([1, 0.1], [0.75, 0], [1, 0.1], [2, 0]); // 0.15 s after the text
+  assert.deepEqual(r.turns, ["One, two."]);
+  const click = controller(["One."]);
+  await click.hear([1, 0.1], [0.75, 0], [0.1, 0.1], [0.7, 0]);
+  assert.deepEqual(click.turns, ["One."]);
+});
+
+test("the wait begins when the text comes", async () => {
+  const r = controller(["One."]);
+  let ready; r.slow = new Promise((resolve) => { ready = resolve; });
+  await r.hear([1, 0.1], [3, 0]);
+  ready(); await settle();
   await r.hear([0.2, 0]);
-  assert.equal(r.turns.length, 1);
+  assert.deepEqual(r.turns, []);
+  await r.hear([0.1, 0]);
+  assert.deepEqual(r.turns, ["One."]);
+});
+
+test("the wait can change meanwhile", async () => {
+  const r = controller(["One."], {wait: 5});
+  await r.hear([1, 0.1], [2, 0]);
+  assert.deepEqual(r.turns, []);
+  r.turn.wait = 0; await r.hear([0.02, 0]);
+  assert.deepEqual(r.turns, ["One."]);
+});
+
+test("without end-of-turn detection only finish ends a turn", async () => {
+  const r = controller(["One.", "Two."], {automatic: false});
+  await r.hear([1, 0.1], [20, 0], [1, 0.1], [20, 0]);
+  assert.deepEqual([r.turns, r.turn.text], [[], "One. Two."]);
+  r.turn.finish(); await settle();
+  assert.deepEqual(r.turns, ["One. Two."]);
 });
 
 test("a slow transcription delays the turn, and speech meanwhile belongs to it", async () => {
@@ -184,7 +212,7 @@ test("a slow transcription delays the turn, and speech meanwhile belongs to it",
   let ready; r.slow = new Promise((resolve) => { ready = resolve; });
   await r.hear([1, 0.1], [2, 0], [1, 0.1], [3, 0]);
   assert.deepEqual([r.turns, r.turn.transcribing], [[], true]);
-  ready(); await settle();
+  ready(); await settle(); await r.hear([0.3, 0]);
   assert.deepEqual(r.turns, ["One. Two."]);
 });
 
@@ -213,7 +241,7 @@ test("a piece that fails holds the turn", async () => {
   const r = controller(["First,", failure("unavailable"), "second."]);
   await r.hear([1, 0.1], [0.8, 0], [1, 0.1], [4, 0]);
   assert.deepEqual([r.turns, r.events.at(-1), r.turn.open], [[], "unavailable", true]);
-  r.turn.retry(); await settle(); await r.hear([0.1, 0]);
+  r.turn.retry(); await settle(); await r.hear([0.3, 0]);
   assert.deepEqual(r.turns, ["First, second."]);
 });
 
@@ -226,19 +254,6 @@ test("the client's own sound is ignored", async () => {
   r.turn.ignore(false);
   await r.hear([1, 0], [1, 0.1], [2, 0]);
   assert.deepEqual(r.turns, ["One."]);
-});
-
-test("a client can judge the text itself, also slowly", async () => {
-  let decide; const r = controller(["Hello"], {finished: () => new Promise((resolve) => { decide = resolve; })});
-  await r.hear([1, 0.1], [1.5, 0]);
-  assert.equal(r.turns.length, 0);
-  decide(true); await settle();
-  assert.deepEqual(r.turns, ["Hello"]);
-});
-
-test("what looks finished", () => {
-  for (const t of ["Yes.", "Is it ready?", "He said \"no.\"", "What is that?", "Turn the light on.", "I think so.", "네.", "테스트를 실행해 주세요."]) assert.ok(looksFinished(t), t);
-  for (const t of ["Take this and.", "First,", "Well...", "Um.", "그리고.", "파일을 열고 테스트하고", "테스트를 했는데.", "Take this", "음."]) assert.ok(!looksFinished(t), t);
 });
 
 test("steady noise above the start level becomes the room's noise", () => {
@@ -279,9 +294,9 @@ for (const rate of [44100, 48000]) {
 
 test("short dips do not add up to the end of a turn", async () => {
   const r = controller(["Done."]);
-  await r.hear([1, 0.1], [0.4, 0], [1, 0.1], [0.4, 0], [1, 0.1], [0.4, 0], [1, 0.1], [1.1, 0]);
+  await r.hear([1, 0.1], [0.4, 0], [1, 0.1], [0.4, 0], [1, 0.1], [0.4, 0], [1, 0.1], [0.8, 0]);
   assert.deepEqual(r.turns, []);
-  await r.hear([0.2, 0]);
+  await r.hear([0.1, 0]);
   assert.deepEqual(r.turns, ["Done."]);
 });
 
@@ -310,14 +325,6 @@ test("ignoring sound ends a turn that has everything", async () => {
   await r.hear([1, 0.1], [0.8, 0]);
   r.turn.ignore(true);
   assert.deepEqual([r.turns, r.turn.open], [["One."], false]);
-});
-
-test("a check of the text that throws only waits longer", async () => {
-  const r = controller(["One."], {finished() { throw new Error("no"); }});
-  await r.hear([1, 0.1], [2.4, 0]);
-  assert.deepEqual(r.turns, []);
-  await r.hear([0.2, 0]);
-  assert.deepEqual(r.turns, ["One."]);
 });
 
 test("a turn that lost sound says so", async () => {
