@@ -123,7 +123,12 @@ func lock(ctx context.Context, path string) (unlock func(), err error) {
 			mine, err1 := file.Stat()
 			current, err2 := os.Stat(name)
 			if err1 == nil && err2 == nil && os.SameFile(mine, current) {
-				return func() { os.Remove(name); file.Close() }, nil
+				return func() {
+					os.Remove(name)
+					// Closing alone is not enough while a child process that is just starting has a copy.
+					_ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN)
+					file.Close()
+				}, nil
 			}
 		}
 		file.Close()

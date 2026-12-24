@@ -259,7 +259,11 @@ func (s *installer) lock() (unlock func(), err error) {
 		}
 		return nil, err
 	}
-	return func() { file.Close() }, nil
+	return func() {
+		// Closing alone is not enough while a child process that is just starting has a copy.
+		_ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN)
+		file.Close()
+	}, nil
 }
 
 func (s *installer) install(ctx context.Context, planOnly bool) error {
