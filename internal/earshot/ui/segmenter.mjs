@@ -11,7 +11,9 @@ const defaults = {
   shortest: 0.25, // seconds of speech; less is a click
   longest: 30, // seconds; longer speech is cut
   look: 5, // the last seconds in which the quietest frame is the cut
-  steady: 5, // seconds of loud sound that hardly changes; that is a machine
+  history: 5, // seconds in which the quietest tenth is the room's noise
+  sudden: 0.06, // seconds; shorter sounds, such as a key, do not end a pause
+  drop: 0.15, // part of the loudest speech below which sound is quiet again
 };
 
 export class Segmenter {
@@ -24,6 +26,7 @@ export class Segmenter {
     Object.assign(this, defaults, options, {sampleRate, onSpeechStart, onSegment, onNoise});
     this.size = Math.max(1, Math.round(sampleRate * this.frame));
     this.floor = 0.003;
+    this.levels = new Array(Math.round(this.history / this.frame)).fill(this.floor); // the latest
     this.time = 0; // samples in whole frames so far
     this.partial = new Float32Array(this.size); // a frame that is not full yet
     this.reset();
@@ -34,7 +37,8 @@ export class Segmenter {
     this.used = 0;
     this.frames = []; // {samples, level}, from before the speech until now
     this.loud = false;
-    this.run = null; // {frames, low, high} of loud sound without a quiet frame
+    this.run = 0; // seconds of loud sound without a quiet frame
+    this.peak = 0; // the loudest speech in this segment
     this.speech = 0; // seconds of loud sound in this segment
     this.quiet = 0; // seconds since then
     this.started = false; // onSpeechStart was called for this segment
@@ -76,20 +80,27 @@ export class Segmenter {
 
   #frame(samples) {
     const level = rms(samples), seconds = this.size / this.sampleRate;
-    this.loud = level > (this.loud ? Math.max(this.minEnd, this.floor * this.end) : Math.max(this.minStart, this.floor * this.start));
-    // Follow the room's noise: down quickly, up slowly, and very slowly during
-    // what may be speech.
-    if (!this.loud) this.floor += (level - this.floor) * (level < this.floor ? 0.2 : 0.02);
-    else this.floor *= 1 + 0.02 * seconds;
-    this.#watch(level);
+    // Speech has gaps, and even in long speech some frames are as quiet as the
+    // room. A fan or music has none, so it raises the floor after some seconds.
+    this.levels.push(level);
+    this.levels.shift();
+    this.floor = this.levels.toSorted((a, b) => a - b)[Math.floor(this.levels.length / 10)];
+    this.loud = level > (this.loud || this.started ?
+      Math.max(this.minEnd, this.floor * this.end, this.started ? this.peak * this.drop : 0) :
+      Math.max(this.minStart, this.floor * this.start));
+    this.run = this.loud ? this.run + seconds : 0;
     this.#add(samples, level);
     if (this.loud) {
+      if (!this.speech) this.quiet = 0; // the quiet from before does not count
       this.speech += seconds;
-      this.quiet = 0;
+      this.peak = Math.max(this.peak, level);
       if (!this.started && this.speech >= this.shortest - 1e-9) {
         this.started = true;
         this.onSpeechStart((this.time - this.#length()) / this.sampleRate);
       }
+    }
+    if (this.run >= this.sudden - 1e-9) {
+      this.quiet = 0;
       if (this.started) this.sinceSpeech = 0;
     } else {
       this.quiet += seconds;
@@ -105,24 +116,11 @@ export class Segmenter {
       return;
     }
     if (this.speech && this.quiet > this.before) { // a click
-      this.speech = 0;
+      this.speech = this.peak = 0;
       this.onNoise();
     }
     const keep = Math.round(this.before / this.frame);
     if (!this.speech && this.frames.length > keep) this.frames.splice(0, this.frames.length - keep);
-  }
-
-  // Speech has gaps between its syllables, and a fan has none. Sound that stays
-  // loud and hardly changes becomes the room's noise.
-  #watch(level) {
-    if (!this.loud) return void (this.run = null);
-    const run = this.run ??= {frames: 0, low: level, high: level};
-    run.frames++;
-    run.low = Math.min(run.low, level);
-    run.high = Math.max(run.high, level);
-    if (run.frames * this.frame < this.steady) return;
-    if (run.low > run.high / 2) this.floor = Math.max(this.floor, run.low);
-    this.run = null;
   }
 
   #length() { return this.frames.reduce((n, f) => n + f.samples.length, 0); }
@@ -150,9 +148,8 @@ export class Segmenter {
   // Waits for the next segment. The last quiet frames may be the time before it.
   #clear() {
     this.frames = [];
-    this.speech = this.quiet = 0;
+    this.speech = this.quiet = this.run = this.peak = 0;
     this.started = this.loud = false;
-    this.run = null;
   }
 }
 

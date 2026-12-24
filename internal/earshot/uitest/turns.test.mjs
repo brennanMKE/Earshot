@@ -358,3 +358,53 @@ test("finish and cancel during a request", async () => {
   ready(); await settle();
   assert.deepEqual([r.turns, r.turn.open], [["Two."], false]);
 });
+
+// Room noise, made up, under the English and then the Korean clip.
+const noises = {
+  fan(n, random) {
+    let last = 0;
+    return Float32Array.from({length: n}, () => last = 0.95 * last + 0.05 * random());
+  },
+  typing(n, random) {
+    const out = new Float32Array(n);
+    for (let at = 0; at < n; at += Math.round((0.24 + 0.12 * random()) * rate)) {
+      for (let i = 0; i < 0.03 * rate && at + i < n; i++) out[at + i] = random() * Math.exp(-i / (0.006 * rate));
+    }
+    return out;
+  },
+  music(n) {
+    const out = new Float32Array(n), notes = [220, 277, 330, 440, 392, 330];
+    for (let k = 0; k * 0.4 * rate < n; k++) {
+      for (let i = 0, at = Math.round(k * 0.4 * rate); i < 0.8 * rate && at + i < n; i++) {
+        for (const h of [1, 2, 3]) out[at + i] += Math.sin(2 * Math.PI * notes[k % 6] * h * i / rate) / h * Math.exp(-i / (0.35 * rate));
+      }
+    }
+    return out;
+  },
+};
+const loudness = (x) => Math.sqrt(x.reduce((n, v) => n + v * v, 0) / x.length);
+
+// ratio is how many decibels the speech is louder. Loud, lasting noise counts as
+// speech until the segmenter knows the room, so that part is not checked.
+for (const [name, ratio] of [["fan", 20], ["fan", 10], ["fan", 5], ["typing", 20], ["typing", 10], ["music", 20]]) {
+  test(`speech ${ratio} dB above ${name} is two turns' worth, and ends`, () => {
+    let seed = 1;
+    const random = () => { seed = (seed * 1103515245 + 12345) % 2 ** 31; return seed / 2 ** 30 - 1; };
+    const clips = [clip("en.wav", rate), clip("ko.wav", rate)];
+    const starts = [6 * rate, 10 * rate + clips[0].length], length = starts[1] + clips[1].length + 4 * rate;
+    const noise = noises[name](length, random), quieter = 0.05 / 10 ** (ratio / 20) / loudness(noise);
+    const samples = noise.map((x) => x * quieter);
+    clips.forEach((speech, k) => {
+      const gain = 0.05 / loudness(speech);
+      speech.forEach((x, i) => { samples[starts[k] + i] += x * gain; });
+    });
+    const r = split(samples);
+    const found = r.segments.filter((s) => s.end > 5.5);
+    assert.equal(found.length, 2);
+    clips.forEach((speech, k) => {
+      near(found[k].start, starts[k] / rate - 0.3, 0.3);
+      near(found[k].end, (starts[k] + speech.length) / rate + 0.4, 0.5);
+    });
+    assert.equal(r.segmenter.speaking, false);
+  });
+}
