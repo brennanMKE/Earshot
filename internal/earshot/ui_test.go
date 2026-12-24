@@ -19,11 +19,15 @@ func TestUploadUI(t *testing.T) {
 			page.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("unexpected UI response in no-auth mode %t: %d %s", noAuth, page.Code, page.Body)
 		}
-		for _, asset := range []string{"app.js", "style.css"} {
+		for _, asset := range []string{"app.js", "style.css", "capture.mjs", "capture-worklet.js", "controller.mjs", "queue.mjs", "segmenter.mjs", "transcribe.mjs", "wav.mjs"} {
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/ui/"+asset, nil))
 			if response.Code != http.StatusOK || response.Body.Len() == 0 {
 				t.Fatalf("missing UI asset %s: %d", asset, response.Code)
+			}
+			// Browsers refuse modules and worklets with any other type.
+			if got := response.Header().Get("Content-Type"); asset != "style.css" && !strings.HasPrefix(got, "text/javascript") {
+				t.Fatalf("%s has content type %q", asset, got)
 			}
 		}
 		redirect := httptest.NewRecorder()

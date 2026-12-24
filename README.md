@@ -41,8 +41,13 @@ requests up to 30 seconds to finish before canceling them.
 
 ```sh
 go test ./...
+node --test 'internal/earshot/uitest/*.test.mjs'
 EARSHOT_INTEGRATION=1 go test -count=1 ./internal/mlx
 ```
+
+To check live listening in a real browser, start a server without a token and run
+`node scripts/check-ui.mjs <chromium> http://127.0.0.1:8090 testdata/en.wav`. It
+uses a clip as the microphone and causes no permission prompts.
 
 The integration suite uses the configured Python interpreter, cached model,
 and FFmpeg with Opus encoding support. It requires access to Metal.
