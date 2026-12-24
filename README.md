@@ -36,6 +36,9 @@ For authenticated use, set `EARSHOT_TOKENS_FILE` and omit
 [Tokens](docs/deploy.md#tokens). See the [HTTP contract](CONTRACT.md) for token file
 format and request examples.
 
+Whisper knows about 100 languages. [Languages](docs/languages.md) has test results
+for 14 of them.
+
 The server verifies the pinned model files at startup and downloads missing
 assets. Set `EARSHOT_MODEL_DIR` to override the default cache path
 `~/.cache/earshot/models`.
