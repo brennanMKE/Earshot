@@ -20,7 +20,7 @@ import (
 	"earshot/internal/mlx"
 )
 
-const version = "0.2.0"
+const version = "0.3.0-dev"
 
 var logger = slog.New(slog.NewJSONHandler(os.Stderr, nil))
 
