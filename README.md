@@ -81,3 +81,7 @@ and [PLAN.md](PLAN.md) for remaining work.
 
 For an existing deployment, see the Git-ignored `LOCAL.md` in the provisioning
 checkout for instance addresses and how to retrieve its bearer token.
+
+## License
+
+[MIT](LICENSE)

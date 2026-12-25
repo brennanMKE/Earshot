@@ -11,7 +11,8 @@ normal clip. The server knows nothing about turns.
 ## Get the modules
 
 Copy these files from [`internal/earshot/ui/`](../internal/earshot/ui) at a
-pinned commit, and note the commit. Send fixes here, not into the copy.
+pinned commit, and note the commit. Keep the [MIT license](../LICENSE) with
+them. Send fixes here, not into the copy.
 
 | File | What it does | Needs |
 | --- | --- | --- |
